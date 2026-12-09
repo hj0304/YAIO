@@ -1,0 +1,71 @@
+"""data/raw에서 결과 표까지 한 번에 계산한다. 실행: python -m yaio.pipeline
+
+결과는 data/processed/에 CSV로 저장하고, 한눈에 보는 report.html도 함께 만든다.
+원본 기록에서 나온 값이므로 공개 저장소에는 올리지 않는다.
+"""
+
+from pathlib import Path
+
+import pandas as pd
+
+from .data import RAW_DIR, load
+from .fa_price import backtest, build_features, price_unsigned
+from .league import league_constants
+from .projection import backtest_projections
+from .report import render
+from .standings import apply_fa_moves, backtest_baseline, baseline_win_pct, simulate_season
+from .value import batter_values, pitcher_values
+
+OUTPUT_DIR = Path("data/processed")
+
+
+def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
+    teams = load("team_seasons", data_dir)
+    players = load("players", data_dir)
+    league = league_constants(teams)
+    batters = batter_values(load("batting_seasons", data_dir), league)
+    pitchers = pitcher_values(load("pitching_seasons", data_dir), league)
+    features = build_features(load("fa_contracts", data_dir), players, batters, pitchers, league)
+    verdicts, report = backtest(features)
+    results = {
+        "league": league.reset_index(),
+        "batter_values": batters,
+        "pitcher_values": pitchers,
+        "fa_features": features,
+        "fa_verdicts": verdicts,
+        "fa_report": report,
+        "fa_unsigned": price_unsigned(features),
+        "projection_report": backtest_projections(batters, pitchers, players, league),
+        "standings_report": backtest_baseline(teams),
+    }
+    if len(teams):
+        next_season = int(teams.season.max()) + 1
+        strength = baseline_win_pct(teams, next_season)
+        moves = apply_fa_moves(strength, features[features.fa_year == next_season])
+        forecast = simulate_season(strength, seed=next_season)
+        after = simulate_season(moves.win_pct, seed=next_season)  # 같은 난수로 돌려 FA 이동의 효과만 본다
+        previous = teams[teams.season == next_season - 1]
+        forecast = forecast.assign(
+            fa_net_war=moves.fa_net_war, mean_wins_fa=after.mean_wins, mean_rank_fa=after.mean_rank,
+            p_postseason_fa=after.p_postseason,
+            from_record=previous[["rs", "ra"]].isna().any(axis=1).to_numpy(),  # 득실점이 없어 실제 승률을 쓴 구단
+        )
+        results["standings_forecast"] = forecast.rename_axis("team").reset_index().assign(season=next_season)
+    return results
+
+
+def main():
+    results = run()
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    for name, table in results.items():
+        table.to_csv(OUTPUT_DIR / f"{name}.csv", index=False, encoding="utf-8-sig")
+        print(f"{name}: {len(table)}행")
+    (OUTPUT_DIR / "report.html").write_text(render(results), encoding="utf-8")
+    priced = results["fa_features"].proj_war.notna().sum()
+    print(f"예측 WAR을 구한 FA 계약: {priced}건 / 전체 {len(results['fa_features'])}건")
+    if len(results["fa_report"]):
+        print(results["fa_report"].round(3).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()
