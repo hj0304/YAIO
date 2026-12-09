@@ -6,17 +6,24 @@ from conftest import batter_rows, pitcher_rows
 from yaio.fa_price import backtest, build_features, fit_band, fit_baseline, fit_linear, predict_baseline, price_unsigned
 from yaio.league import league_constants
 
-COEFFICIENTS = [1.0, 0.3, 1.1, -0.02]  # 절편, 예측 WAR, log(계약 연수), 나이
+COEFFICIENTS = [9.0, 0.3, 1.1, -0.5, 0.007, 0.2]  # 절편, 예측 WAR, log(계약 연수), 나이, 나이², 투수 여부
 
 
 def market(rng, fa_year, n=20, premium=1.0):
     """COEFFICIENTS를 정확히 따르는 가짜 시장. premium은 그 해 전체에 붙는 웃돈이다."""
     df = pd.DataFrame(dict(
         fa_year=fa_year, proj_war=rng.uniform(0, 6, n), term=rng.integers(1, 7, n), age=rng.integers(27, 38, n),
+        pitcher=rng.random(n) < 0.4,
     ))
-    intercept, war, years, age = COEFFICIENTS
-    df["total"] = premium * np.exp(intercept + war * df.proj_war + years * np.log(df.term) + age * df.age)
+    df["total"] = premium * price(df)
     return df
+
+
+def price(df):
+    intercept, war, years, age, age2, pitcher = COEFFICIENTS
+    return np.exp(
+        intercept + war * df.proj_war + years * np.log(df.term) + age * df.age + age2 * df.age**2 + pitcher * df.pitcher
+    )
 
 
 def test_baseline_recovers_price_per_war():
@@ -30,7 +37,7 @@ def test_baseline_recovers_price_per_war():
 
 def test_linear_recovers_coefficients():
     train = market(np.random.default_rng(0), 2020, n=50)
-    assert fit_linear(train) == pytest.approx(COEFFICIENTS)
+    assert fit_linear(train) == pytest.approx(COEFFICIENTS, rel=1e-6)
 
 
 def test_backtest_trains_only_on_earlier_markets():
@@ -89,8 +96,7 @@ def test_unsigned_players_are_priced_for_each_contract_length():
     assert list(priced.columns) == [
         "fa_year", "player_id", "age", "proj_war", "fair_1y", "fair_2y", "fair_3y", "fair_4y", "band_low", "band_high",
     ]
-    intercept, war, years, age = COEFFICIENTS
-    expected = np.exp(intercept + war * priced.proj_war + years * np.log(3) + age * priced.age)
+    expected = price(features.loc[priced.index].assign(term=3))
     assert priced.fair_3y.tolist() == pytest.approx(expected.tolist())
     assert (priced.fair_1y < priced.fair_2y).all() and (priced.fair_3y < priced.fair_4y).all()
 
@@ -100,24 +106,25 @@ def test_unsigned_players_are_priced_for_each_contract_length():
 def test_build_features_projects_each_contract(team_seasons):
     league = league_constants(team_seasons)
     players = pd.DataFrame(dict(
-        player_id=["타자", "투수", "빈칸투수", "기록없음"],
-        birth_date=["1997-01-01", "1995-01-01", "1993-01-01", "1990-01-01"],
+        player_id=["타자", "투수", "빈칸투수", "기록없음", "직전없음"],
+        birth_date=["1997-01-01", "1995-01-01", "1993-01-01", "1990-01-01", "1994-01-01"],
     ))
-    batters = batter_rows(league, "타자", [2024, 2025, 2026])
+    batters = pd.concat([batter_rows(league, "타자", [2024, 2025, 2026]), batter_rows(league, "직전없음", [2024, 2025])])
     pitchers = pd.concat([
         pitcher_rows(league, "투수", [2024, 2025, 2026]),
         pitcher_rows(league, "빈칸투수", [2025, 2026], ip=60.0, g=60, gs=0),
     ])
     contracts = pd.DataFrame(dict(
-        fa_year=[2027, 2027, 2027, 2027, 2020],
-        player_id=["타자", "투수", "빈칸투수", "기록없음", "타자"],
-        position=pd.array(["CF", "SP", None, "1B", "CF"], dtype="str"),
-        years=[4, 2, 2, np.nan, 4],
-        option_years=[2, np.nan, 1, np.nan, 0],
+        fa_year=[2027, 2027, 2027, 2027, 2020, 2027],
+        player_id=["타자", "투수", "빈칸투수", "기록없음", "타자", "직전없음"],
+        position=pd.array(["CF", "SP", None, "1B", "CF", "CF"], dtype="str"),
+        years=[4, 2, 2, np.nan, 4, 3],
+        option_years=[2, np.nan, 1, np.nan, 0, 0],
     ))
     features = build_features(contracts, players, batters, pitchers, league)
-    assert features.term.tolist() == pytest.approx([6, 2, 3, np.nan, 4], nan_ok=True)  # 옵션 연수를 더한다
-    assert features.age.tolist() == [30, 32, 34, 37, 23]
+    assert features.term.tolist() == pytest.approx([6, 2, 3, np.nan, 4, 3], nan_ok=True)  # 옵션 연수를 더한다
+    assert features.age.tolist() == [30, 32, 34, 37, 23, 33]
+    assert features.pitcher.tolist() == [False, True, True, False, False, False]  # 포지션이 빈칸이면 타격 기록이 없을 때 투수
     assert features.proj_war[:3].gt(0).all()
     assert features.proj_war[0] > 2 and features.proj_war[1] > 2
-    assert features.proj_war[3:].isna().all()  # 기록이 없는 선수와 리그 상수가 없는 연도
+    assert features.proj_war[3:].isna().all()  # 기록이 없는 선수, 리그 상수가 없는 연도, 직전 시즌 기록이 없는 선수

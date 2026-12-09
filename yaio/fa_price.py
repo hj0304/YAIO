@@ -2,7 +2,8 @@
 
 모델은 그 해 시장보다 앞선 시장의 계약으로만 학습한다(연도별 순차 검증).
 - 기준선: 예측 WAR 1당 단가 × 예측 WAR × 계약 연수
-- 선형 모델: log(총액) ~ 예측 WAR + log(계약 연수) + 나이
+- 선형 모델: log(총액) ~ 예측 WAR + log(계약 연수) + 나이 + 나이² + 투수 여부
+  투수는 같은 예측 WAR에도 총액이 높았고, 나이와 총액의 관계는 직선이 아니었다.
 - 적정가 구간: 선형 모델 적정가 × 학습 계약의 log 잔차 분위수
 
 계약 연수(term)는 보장 연수에 옵션 연수를 더한 값이다. 발표 총액에 옵션 기간의 돈이 들어 있기 때문이다.
@@ -17,14 +18,16 @@ BAND = 0.8  # 적정가 구간이 덮으려는 계약의 비율
 
 
 def build_features(contracts, players, batters, pitchers, league) -> pd.DataFrame:
-    """계약 한 줄마다 계약 연수(term), 계약 첫 시즌의 나이(age), 예측 WAR(proj_war)을 붙인다.
+    """계약 한 줄마다 계약 연수(term), 계약 첫 시즌의 나이(age), 투수 여부(pitcher), 예측 WAR(proj_war)을 붙인다.
 
     기록이나 리그 상수가 없어 예측할 수 없는 선수는 proj_war가 NaN이다.
+    FA 직전 시즌 기록이 아직 없는 선수도 NaN이다. 그 시즌을 결장으로 보고 예측하면 판정이 틀어진다.
     """
     df = contracts.copy()
     df["term"] = df.years + df.option_years.fillna(0)
     birth_year = players.set_index("player_id").birth_date.str[:4].astype(float)
     df["age"] = df.fa_year - df.player_id.map(birth_year)
+    df["pitcher"] = False
     df["proj_war"] = np.nan
     for year, group in df.groupby("fa_year"):
         if year - 1 not in league.index:
@@ -33,7 +36,10 @@ def build_features(contracts, players, batters, pitchers, league) -> pd.DataFram
         pit = project_pitchers(pitchers, players, league, year).war
         # 포지션이 빈칸이면 타격 기록이 없는 선수를 투수로 본다
         is_pitcher = group.position.isin(["SP", "RP"]) | (group.position.isna() & ~group.player_id.isin(bat.index))
-        df.loc[group.index, "proj_war"] = np.where(is_pitcher, group.player_id.map(pit), group.player_id.map(bat))
+        df.loc[group.index, "pitcher"] = is_pitcher
+        proj = np.where(is_pitcher, group.player_id.map(pit), group.player_id.map(bat))
+        last = pd.concat([batters[batters.season == year - 1], pitchers[pitchers.season == year - 1]]).player_id
+        df.loc[group.index, "proj_war"] = np.where(group.player_id.isin(last), proj, np.nan)
     return df
 
 
@@ -47,11 +53,11 @@ def predict_baseline(price: float, df: pd.DataFrame) -> pd.Series:
 
 
 def _design(df: pd.DataFrame) -> np.ndarray:
-    return np.column_stack([np.ones(len(df)), df.proj_war, np.log(df.term), df.age])
+    return np.column_stack([np.ones(len(df)), df.proj_war, np.log(df.term), df.age, df.age**2, df.pitcher])
 
 
 def fit_linear(train: pd.DataFrame) -> np.ndarray:
-    """log(총액)에 대한 최소제곱 계수. 순서는 절편, 예측 WAR, log(계약 연수), 나이다."""
+    """log(총액)에 대한 최소제곱 계수. 순서는 절편, 예측 WAR, log(계약 연수), 나이, 나이², 투수 여부다."""
     return np.linalg.lstsq(_design(train), np.log(train.total), rcond=None)[0]
 
 
@@ -60,8 +66,14 @@ def predict_linear(coefficients: np.ndarray, df: pd.DataFrame) -> pd.Series:
 
 
 def fit_band(coefficients: np.ndarray, train: pd.DataFrame, coverage: float = BAND) -> tuple[float, float]:
-    """적정가에 곱해 구간의 아래와 위를 만드는 두 배수. 학습 계약의 log 잔차 분위수다."""
-    residual = np.log(train.total) - _design(train) @ coefficients
+    """적정가에 곱해 구간의 아래와 위를 만드는 두 배수. 학습 계약의 log 잔차 분위수다.
+
+    잔차는 그 계약을 빼고 학습했을 때의 값(leave-one-out)으로 바꿔 쓴다. 학습에 쓴 계약의 잔차는 새 계약의 오차보다 작아서,
+    그대로 쓰면 구간이 좁게 나온다.
+    """
+    design = _design(train)
+    leverage = np.einsum("ij,jk,ik->i", design, np.linalg.pinv(design.T @ design), design)
+    residual = (np.log(train.total) - design @ coefficients) / (1 - leverage)
     tail = (1 - coverage) / 2
     low, high = np.exp(np.quantile(residual, [tail, 1 - tail]))
     return low, high
