@@ -1,0 +1,19 @@
+[project]
+name = "yaio"
+version = "0.1.0"
+description = "KBO FA 계약을 세이버메트릭스와 시장 가격으로 판정하는 분석 도구"
+requires-python = ">=3.12"
+dependencies = ["numpy", "pandas"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["yaio"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

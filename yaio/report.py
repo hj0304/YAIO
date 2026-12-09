@@ -1,0 +1,349 @@
+"""결과를 한 장짜리 HTML로 만든다. python -m yaio.pipeline 이 data/processed/report.html로 저장한다.
+
+원본 기록은 싣지 않고 계약 정보와 모델이 계산한 값만 싣는다.
+색은 파랑(적정가보다 쌈)과 빨강(비쌈) 두 가지만 쓰고, 그림의 값은 모두 옆의 표에도 숫자로 있다.
+"""
+
+import re
+from html import escape
+
+import numpy as np
+import pandas as pd
+
+_PAGE = """<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YAIO FA 계약 판정</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --blue: #257de0; --red: #ec4647;
+  --q1: #cce3fd; --q2: #9dc8f7; --q3: #6aabf1; --q4: #338ced; --q5: #2370cd; --q6: #1757ac; --q7: #0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --blue: #338ced; --red: #eb6263;
+    --q1: #0e3d7e; --q2: #1757ac; --q3: #2370cd; --q4: #338ced; --q5: #6aabf1; --q6: #9dc8f7; --q7: #cce3fd;
+  }
+}
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; max-width: 1240px;
+  margin: 2rem auto; padding: 0 1rem; background: var(--surface); color: var(--ink); }
+h2 { margin-top: 2.5rem; border-bottom: 1px solid var(--axis); }
+nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+nav a { color: inherit; }
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.3rem 0.6rem; text-align: right; white-space: nowrap; }
+th { border-bottom: 2px solid var(--axis); }
+td { border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; }
+.note { color: var(--ink-2); font-size: 0.9rem; }
+.key { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.9rem; white-space: nowrap; }
+.mark { vertical-align: middle; }
+.band { fill: var(--grid); }
+.fair-line { stroke: var(--ink-2); stroke-width: 1; }
+.dot { stroke: var(--surface); stroke-width: 2; }
+.over { fill: var(--red); }
+.under { fill: var(--blue); }
+.fair { fill: var(--ink-2); }
+.charts { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
+figure { margin: 0; flex: 1 1 360px; max-width: 480px; }
+figcaption { font-weight: 600; }
+figure svg { width: 100%; height: auto; }
+.grid { stroke: var(--grid); stroke-width: 1; }
+.axis { stroke: var(--axis); stroke-width: 1; }
+.tick { fill: var(--ink-2); font-size: 12px; }
+.value { fill: var(--ink); font-size: 12px; }
+.line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.point { fill: var(--blue); stroke: var(--surface); stroke-width: 2; }
+.bar, .point, .line, .value { pointer-events: none; }
+.hit { fill: transparent; }
+.hit:hover + * { opacity: 0.7; }
+.heat td { border: 2px solid var(--surface); text-align: center; min-width: 2.4rem; }
+.heat td:first-child { text-align: left; }
+.heat [class] { color: #0b0b0b; }
+.heat .q5, .heat .q6, .heat .q7 { color: #ffffff; }
+.q1 { background: var(--q1); } .q2 { background: var(--q2); } .q3 { background: var(--q3); }
+.q4 { background: var(--q4); } .q5 { background: var(--q5); } .q6 { background: var(--q6); }
+.q7 { background: var(--q7); }
+@media (prefers-color-scheme: dark) {
+  .heat .q1, .heat .q2, .heat .q3 { color: #ffffff; }
+  .heat .q4, .heat .q5, .heat .q6, .heat .q7 { color: #0b0b0b; }
+}
+#tip { position: fixed; z-index: 1; padding: 0.3rem 0.6rem; border-radius: 6px; background: var(--ink);
+  color: var(--surface); font-size: 0.85rem; pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>YAIO FA 계약 판정</h1>
+<p class="note">금액 단위는 억 원이다. 적정 총액은 그 시장보다 앞선 시장의 계약만으로 학습한 모델의 값이다. 총액에는 옵션 기간의 금액이 들어 있어, 연평균은 보장 연수와 옵션 연수를 더한 기간으로 나눈다.</p>
+<p class="note">
+<span class="key"><svg width="28" height="12"><rect class="band" y="2" width="28" height="8" rx="4"/></svg>적정 구간</span>
+<span class="key"><svg width="6" height="14"><line class="fair-line" x1="3" x2="3" y1="0" y2="14"/></svg>적정 총액</span>
+<span class="key"><svg width="14" height="14"><circle class="dot over" cx="7" cy="7" r="5"/></svg>오버페이</span>
+<span class="key"><svg width="14" height="14"><circle class="dot fair" cx="7" cy="7" r="5"/></svg>적정</span>
+<span class="key"><svg width="14" height="14"><circle class="dot under" cx="7" cy="7" r="5"/></svg>염가</span>
+<br>점은 실제 총액이다. 가로축은 실제 총액 ÷ 적정 총액의 로그 눈금이고, 1/4배보다 작거나 4배보다 큰 값은 끝에 붙여 그린다.
+</p>
+{body}
+<div id="tip" role="tooltip" hidden></div>
+<script>
+const tip = document.getElementById("tip");
+document.addEventListener("pointermove", (event) => {
+  const mark = event.target.closest("[data-tip]");
+  tip.hidden = !mark;
+  if (!mark) return;
+  tip.textContent = mark.dataset.tip;
+  tip.style.left = Math.min(event.clientX + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
+  tip.style.top = event.clientY + 18 + "px";
+});
+document.addEventListener("scroll", () => { tip.hidden = true; }, true);
+</script>
+</body>
+</html>
+"""
+
+_VERDICT_CLASS = {"오버페이": "over", "적정": "fair", "염가": "under"}
+_RANK_BINS = [0.005, 0.05, 0.10, 0.15, 0.20, 0.30, 0.45]  # 순위 확률을 색 7단계로 나누는 경계
+_W, _H, _LEFT, _RIGHT, _TOP, _BOTTOM = 460, 220, 44, 16, 22, 30  # 차트 크기와 여백
+
+
+def _name(player_id: pd.Series) -> pd.Series:
+    return player_id.str.split("_").str[0]
+
+
+def _percent(values: pd.Series, signed: bool = False) -> pd.Series:
+    return values.map(("{:+.0%}" if signed else "{:.0%}").format, na_action="ignore")
+
+
+def _fixed(values: pd.Series, digits: int) -> pd.Series:
+    return values.map(f"{{:.{digits}f}}".format, na_action="ignore")
+
+
+def _range(low: pd.Series, high: pd.Series, pattern: str) -> pd.Series:
+    return pd.Series([pattern.format(a, b) for a, b in zip(low, high)], index=low.index, dtype=object)
+
+
+def _table(columns: dict, raw: str | None = None) -> str:
+    """raw는 HTML 조각이 든 열의 이름이다. 나머지 열은 to_html이 이스케이프한다."""
+    table = pd.DataFrame(columns)
+    if table.empty:
+        return '<p class="note">아직 결과가 없다.</p>'
+    snippets = table[raw].tolist() if raw else []
+    if raw:
+        table[raw] = [f"[[{i}]]" for i in range(len(table))]
+    page = table.to_html(index=False, border=0, na_rep="", float_format="{:,.1f}".format)
+    page = re.sub(r"\[\[(\d+)\]\]", lambda found: snippets[int(found.group(1))], page)
+    return f'<div class="wrap">{page}</div>'
+
+
+def _mark(row) -> str:
+    """적정 구간(띠)과 적정 총액(세로선)에 견준 실제 총액(점). 가로축은 실제 ÷ 적정의 로그 눈금이다."""
+    def x(amount):
+        return 6 + 156 * (np.clip(np.log2(amount / row.fair_linear), -2, 2) + 2) / 4
+
+    tip = f"실제 {row.total:,.1f}억 · 적정 {row.fair_linear:,.1f}억 (구간 {row.fair_low:,.1f}~{row.fair_high:,.1f}억)"
+    return (
+        f'<svg class="mark" width="168" height="20" role="img" aria-label="{tip}" data-tip="{tip}">'
+        f'<rect class="band" x="{x(row.fair_low):.1f}" y="6" width="{x(row.fair_high) - x(row.fair_low):.1f}" '
+        f'height="8" rx="4"/><line class="fair-line" x1="84" x2="84" y1="3" y2="17"/>'
+        f'<circle class="dot {_VERDICT_CLASS[row.verdict]}" cx="{x(row.total):.1f}" cy="10" r="5"/></svg>'
+    )
+
+
+def _market(year: int, features: pd.DataFrame, verdicts: pd.DataFrame, unsigned: pd.DataFrame) -> str:
+    rows = features[features.fa_year == year]
+    signed, waiting = rows[rows.total.notna()], rows[rows.total.isna()]
+    judged = verdicts[verdicts.fa_year == year].set_index("player_id")
+    fair = signed.player_id.map(judged.fair_linear)
+    band = signed.player_id.map(_range(judged.fair_low, judged.fair_high, "{:,.1f} ~ {:,.1f}"))
+    marks = [_mark(judged.loc[pid]) if pid in judged.index else "" for pid in signed.player_id]
+    reason = pd.Series(np.where(signed.proj_war.isna(), "기록 없음", "학습 계약 부족"), index=signed.index)
+    option = signed.option_years.fillna(0)
+    html = f'<section id="market-{year}"><h2>{year} FA 시장</h2>' + _table({
+        "선수": _name(signed.player_id),
+        "계약 구단": signed.new_team,
+        "결과": signed.result,
+        "연수": _fixed(signed.years, 0).where(option == 0, _range(signed.years, option, "{:.0f}+{:.0f}")),
+        "총액": signed.total,
+        "연평균": signed.total / signed.term,
+        "예측 WAR": signed.proj_war,
+        "적정 총액": fair,
+        "적정 구간": band,
+        "적정가 대비 실제": pd.Series(marks, index=signed.index, dtype=object),
+        "적정 연평균": fair / signed.term,
+        "거품도": _percent(signed.player_id.map(judged.overpay), signed=True),
+        "판정": reason.where(~signed.player_id.isin(judged.index), signed.player_id.map(judged.verdict)),
+    }, raw="적정가 대비 실제")
+    if len(waiting):
+        priced = unsigned[unsigned.fa_year == year].set_index("player_id")
+        columns = {"선수": _name(waiting.player_id), "원소속": waiting.prev_team, "예측 WAR": waiting.proj_war}
+        for column in priced.columns[priced.columns.str.startswith("fair_")]:
+            columns[f"{column[5:-1]}년 계약"] = waiting.player_id.map(priced[column])
+        columns["구간"] = waiting.player_id.map(_range(priced.band_low, priced.band_high, "×{:.2f} ~ ×{:.2f}"))
+        html += "<h3>총액이 없는 선수의 계약 연수별 적정 총액</h3>" + _table(columns)
+    return html + "</section>"
+
+
+def _ticks(low: float, high: float, count: int = 5) -> np.ndarray:
+    """low부터 high까지를 덮는 눈금. 간격은 1, 2, 5에 10의 거듭제곱을 곱한 값이다."""
+    span = (high - low) or 1.0
+    step = 10.0 ** np.floor(np.log10(span / count))
+    step *= next(m for m in (1, 2, 5, 10) if span / (step * m) <= count)
+    return np.arange(np.floor(low / step), np.ceil(high / step) + 1) * step
+
+
+def _frame(labels, low: float, high: float, tick_text):
+    """눈금선과 축 글자를 그린다. 자리 번호와 값을 좌표로 바꾸는 함수 x, y와 한 칸의 너비를 함께 돌려준다."""
+    ticks = _ticks(low, high)
+    slot = (_W - _LEFT - _RIGHT) / len(labels)
+
+    def x(i):
+        return _LEFT + slot * (i + 0.5)
+
+    def y(value):
+        return _TOP + (_H - _TOP - _BOTTOM) * (ticks[-1] - value) / (ticks[-1] - ticks[0])
+
+    parts = [
+        f'<line class="grid" x1="{_LEFT}" x2="{_W - _RIGHT}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>'
+        f'<text class="tick" x="{_LEFT - 6}" y="{y(t) + 4:.1f}" text-anchor="end">{tick_text(t)}</text>'
+        for t in ticks
+    ]
+    parts += [
+        f'<text class="tick" x="{x(i):.1f}" y="{_H - 8}" text-anchor="middle">{label}</text>'
+        for i, label in enumerate(labels)
+    ]
+    parts.append(f'<line class="axis" x1="{_LEFT}" x2="{_W - _RIGHT}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>')
+    return parts, x, y, slot
+
+
+def _hit(x_center: float, slot: float, tip: str) -> str:
+    """한 칸 전체를 덮는 투명한 사각형. 마우스를 올리면 tip을 보여 주고 바로 뒤의 도형을 흐리게 한다."""
+    return (f'<rect class="hit" x="{x_center - slot / 2:.1f}" y="{_TOP}" width="{slot:.1f}" '
+            f'height="{_H - _TOP - _BOTTOM}" data-tip="{tip}"/>')
+
+
+def _figure(title: str, parts: list[str]) -> str:
+    return (f'<figure><figcaption>{title}</figcaption>'
+            f'<svg viewBox="0 0 {_W} {_H}" role="img" aria-label="{title}">{"".join(parts)}</svg></figure>')
+
+
+def _bubble_chart(fa: pd.DataFrame) -> str:
+    """시장별 거품 지수 막대. 0에서 위로 자라면 빨강, 아래로 자라면 파랑이다."""
+    percent = fa.bubble_index * 100
+    low, high = min(percent.min(), 0), max(percent.max(), 0)
+    pad = 0.15 * (high - low)  # 막대 끝에 숫자가 들어갈 자리
+    parts, x, y, slot = _frame(fa.fa_year, low - pad * (low < 0), high + pad * (high > 0),
+                               lambda tick: "0%" if tick == 0 else f"{tick:+g}%")
+    half = min(24, 0.6 * slot) / 2
+    for i, (year, value, count) in enumerate(zip(fa.fa_year, percent, fa.contracts)):
+        end, base, left, right = y(value), y(0), x(i) - half, x(i) + half
+        grow = -1 if value >= 0 else 1  # 화면에서 막대가 자라는 방향
+        r = min(4, abs(end - base))  # 값 쪽 끝만 둥글린다
+        path = (f"M{left:.1f},{base:.1f}V{end - grow * r:.1f}Q{left:.1f},{end:.1f} {left + r:.1f},{end:.1f}"
+                f"H{right - r:.1f}Q{right:.1f},{end:.1f} {right:.1f},{end - grow * r:.1f}V{base:.1f}Z")
+        label = f"{value / 100:+.0%}"
+        parts.append(
+            _hit(x(i), slot, f"{year} 시장 · 거품 지수 {label} · 계약 {count}건")
+            + f'<path class="bar {"over" if value >= 0 else "under"}" d="{path}"/>'
+            + f'<text class="value" x="{x(i):.1f}" y="{end - 6 if value >= 0 else end + 16:.1f}" '
+              f'text-anchor="middle">{label}</text>'
+        )
+    return _figure("시장 거품 지수", parts)
+
+
+def _price_chart(fa: pd.DataFrame) -> str:
+    """시장별 예측 WAR 1당 단가의 추이."""
+    parts, x, y, slot = _frame(fa.fa_year, 0, fa.price_per_war.max(), "{:g}".format)
+    points = " ".join(f"{x(i):.1f},{y(value):.1f}" for i, value in enumerate(fa.price_per_war))
+    parts.append(f'<polyline class="line" points="{points}"/>')
+    for i, (year, value) in enumerate(zip(fa.fa_year, fa.price_per_war)):
+        parts.append(_hit(x(i), slot, f"{year} 시장 · 예측 WAR 1당 {value:,.1f}억")
+                     + f'<circle class="point" cx="{x(i):.1f}" cy="{y(value):.1f}" r="5"/>')
+    last = len(fa) - 1
+    parts.append(f'<text class="value" x="{x(last):.1f}" y="{y(fa.price_per_war.iloc[last]) - 10:.1f}" '
+                 f'text-anchor="middle">{fa.price_per_war.iloc[last]:,.1f}</text>')
+    return _figure("예측 WAR 1당 단가 (억 원)", parts)
+
+
+def _rank_table(forecast: pd.DataFrame) -> str:
+    """구단별 순위 확률. 확률이 높을수록 칸이 진하다."""
+    ranks = [column for column in forecast.columns if column.startswith("p_rank_")]
+    rows = []
+    for _, row in forecast.iterrows():
+        team, cells = escape(row.team), []
+        for column in ranks:
+            p = row[column]
+            level = int(np.digitize(p, _RANK_BINS))
+            shade = f' class="q{level}"' if level else ""
+            text = f"{p:.0%}" if level else ""
+            cells.append(f'<td{shade} data-tip="{team} {column[7:]}위 {p:.1%}">{text}</td>')
+        rows.append(f"<tr><td>{team}</td>{''.join(cells)}</tr>")
+    head = "".join(f"<th>{column[7:]}위</th>" for column in ranks)
+    return (f'<div class="wrap"><table class="heat"><thead><tr><th>구단</th>{head}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table></div>')
+
+
+def render(results: dict[str, pd.DataFrame]) -> str:
+    """pipeline.run()의 결과를 HTML 문서로 만든다."""
+    features, verdicts, unsigned = results["fa_features"], results["fa_verdicts"], results["fa_unsigned"]
+    fa, projection, standings = results["fa_report"], results["projection_report"], results["standings_report"]
+    years = sorted(features.fa_year.unique(), reverse=True)
+    links = [f'<a href="#market-{year}">{year} 시장</a>' for year in years]
+    links += ['<a href="#bubble">시장 거품 지수</a>', '<a href="#standings">순위 예측</a>',
+              '<a href="#scorecard">모델 성적표</a>']
+    parts = [f"<nav>{''.join(links)}</nav>"]
+    parts += [_market(year, features, verdicts, unsigned) for year in years]
+
+    parts.append('<section id="bubble"><h2>시장 거품 지수</h2>')
+    parts.append('<p class="note">거품 지수는 그 시장 계약들의 거품도(실제 총액 ÷ 적정 총액 − 1) 중앙값이다. 0보다 크면 그 시장이 앞선 시장들의 시세보다 비쌌다는 뜻이다.</p>')
+    if len(fa):
+        parts.append(f'<div class="charts">{_bubble_chart(fa)}{_price_chart(fa)}</div>')
+    parts.append(_table({
+        "시장": fa.fa_year, "계약 수": fa.contracts, "예측 WAR 1당 단가": fa.price_per_war,
+        "거품 지수": _percent(fa.bubble_index, signed=True),
+    }))
+    parts.append("</section>")
+
+    parts.append('<section id="standings">')
+    if "standings_forecast" in results:
+        forecast = results["standings_forecast"].sort_values("mean_wins", ascending=False)
+        parts.append(f"<h2>{forecast.season.iloc[0]} 순위 예측</h2>")
+        note = "직전 시즌 득실점으로 구한 기대 승률을 5할 쪽으로 절반 당긴 기준선이다."
+        if forecast.from_record.any():
+            note += f" 득점과 실점이 입력되지 않은 {forecast.from_record.sum()}개 구단은 실제 승률에서 출발했다."
+        note += " FA 반영 열은 구단을 옮긴 FA의 예측 WAR을 승수에 더하고 뺀 값이다. 예측 WAR을 구하지 못한 FA와 그 밖의 선수 이동은 반영하지 않는다."
+        parts.append(f'<p class="note">{note}</p>')
+        parts.append(_table({
+            "구단": forecast.team, "예상 승수": forecast.mean_wins, "평균 순위": forecast.mean_rank,
+            "1위 확률": _percent(forecast.p_first), "포스트시즌 확률": _percent(forecast.p_postseason),
+            "FA 순증 WAR": forecast.fa_net_war.map("{:+.1f}".format), "FA 반영 승수": forecast.mean_wins_fa,
+            "FA 반영 포스트시즌 확률": _percent(forecast.p_postseason_fa),
+        }))
+        parts.append('<h3>순위 분포</h3><p class="note">시즌을 1만 번 돌렸을 때 각 순위로 마친 비율이다. FA 이동을 반영하기 전의 값이고, 0.5%보다 작은 칸은 비웠다.</p>')
+        parts.append(_rank_table(forecast))
+    parts.append("</section>")
+
+    parts.append('<section id="scorecard"><h2>모델 성적표</h2>')
+    parts.append('<h3>FA 적정가</h3><p class="note">총액 오차(MAPE)를 "예측 WAR × 고정 단가" 기준선과 비교한다. 구간 적중률의 목표는 80%다.</p>')
+    parts.append(_table({
+        "시장": fa.fa_year, "계약 수": fa.contracts, "기준선 MAPE": _percent(fa.mape_baseline),
+        "모델 MAPE": _percent(fa.mape_linear), "구간 적중률": _percent(fa.in_band),
+    }))
+    parts.append('<h3>성적 예측</h3><p class="note">다음 시즌 WAR의 평균절대오차를 "직전 시즌 그대로" 기준선과 비교한다.</p>')
+    parts.append(_table({
+        "시즌": projection.season, "구분": projection.role, "선수 수": projection.players,
+        "기준선 오차": _fixed(projection.mae_naive, 2), "모델 오차": _fixed(projection.mae_marcel, 2),
+    }))
+    parts.append('<h3>순위 예측</h3><p class="note">승률의 평균절대오차를 144경기 기준 승수로 바꾼 값을 "직전 시즌 승률 그대로" 기준선과 비교한다.</p>')
+    parts.append(_table({
+        "시즌": standings.season, "기준선 오차(승)": _fixed(standings.mae_naive * 144, 1),
+        "모델 오차(승)": _fixed(standings.mae_win_pct * 144, 1), "순위 상관": _fixed(standings.rank_corr, 2),
+    }))
+    parts.append("</section>")
+    return _PAGE.replace("{body}", "\n".join(parts))
