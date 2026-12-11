@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from yaio.data import COLUMNS
+from yaio.value import add_batter_war, batter_values, pitcher_values
 
 # 구단 하나의 한 시즌 합계. KBO 한 시즌과 비슷한 크기의 가짜 값이다.
 TEAM_LINE = dict(
@@ -22,16 +23,31 @@ def team_seasons():
 
 
 def batter_rows(league, player_id, seasons, pa=600, ratio=1.2):
-    """리그 평균보다 wOBA가 ratio배인 타자의 batter_values 결과를 흉내 낸다."""
-    rows = pd.DataFrame(dict(season=seasons, player_id=player_id, pa=pa, g=pa / 4, pos="CF", sb_runs=1.5))
-    rows = rows.join(league, on="season")
-    return rows.assign(woba=ratio * rows.lg_woba)
+    """리그 평균 타자의 볼넷, 홈런, 인플레이 타율에 ratio를 곱한 타자의 batter_values 결과. 도루 득점은 1.5로 둔다."""
+    lg = league.loc[seasons].reset_index(drop=True)
+    free = ratio * lg.lg_bb * pa
+    hbp, ibb, sf, sh = free * lg.lg_hbp_share, lg.lg_ibb * pa, lg.lg_sf * pa, lg.lg_sh * pa
+    ab = pa - free - ibb - sf - sh
+    so, hr = lg.lg_so * pa, ratio * lg.lg_hr * pa
+    hits_in_play = ratio * lg.lg_babip * (ab - so - hr + sf)
+    extra = lg.lg_xb * hits_in_play
+    triples = extra * lg.lg_triple_share
+    rows = pd.DataFrame(dict(
+        season=seasons, player_id=player_id, pos="CF", g=pa / 4, pa=float(pa), ab=ab, h=hits_in_play + hr,
+        doubles=extra - triples, triples=triples, hr=hr, bb=free - hbp + ibb, ibb=ibb, hbp=hbp, so=so, sh=sh, sf=sf, sb=0.0, cs=0.0,
+    ))
+    return add_batter_war(batter_values(rows, league).assign(sb_runs=1.5))
 
 
 def pitcher_rows(league, player_id, seasons, ip=180.0, g=30, gs=30, ratio=0.8):
-    """리그 평균보다 FIP가 ratio배인 투수의 pitcher_values 결과를 흉내 낸다."""
-    rows = pd.DataFrame(dict(season=seasons, player_id=player_id, ip=ip, g=g, gs=gs)).join(league, on="season")
-    return rows.assign(fipr9=ratio * rows.lg_ra9)
+    """리그 평균 투수보다 홈런과 볼넷이 ratio배이고 삼진이 1/ratio배인 투수의 pitcher_values 결과."""
+    lg = league.loc[seasons].reset_index(drop=True)
+    faced = lg.lg_tbf_ip * ip
+    rows = pd.DataFrame(dict(
+        season=seasons, player_id=player_id, ip=ip, g=g, gs=gs, tbf=faced,
+        hr=ratio * lg.lg_p_hr * faced, bb=ratio * lg.lg_p_bb * faced, hbp=0.0, so=lg.lg_p_so * faced / ratio,
+    ))
+    return pitcher_values(rows, league)
 
 
 def write_csv(folder, name, rows):

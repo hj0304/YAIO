@@ -112,9 +112,9 @@ def test_main_keeps_asking_for_a_team_table_until_its_columns_are_filled(session
     teams = [dict(season=season, team="가", **TEAM_LINE) for season in range(2023, 2026)]
     pitching_only = {name: TEAM_LINE[name] for name in ["g", "w", "l", "d", "ra", "ip", "p_h", "p_hr", "p_bb", "p_hbp", "p_so", "er"]}
     write_csv(raw, "team_seasons", teams + [dict(season=2026, team="가", **pitching_only)])
-    first = "팀명\tG\tPA\tAB\tR\tH\t2B\t3B\tHR\tSF\n가\t144\t5585\t4900\t720\t1330\t240\t20\t140\t45\n"
-    second = "팀명\tBB\tIBB\tHBP\tSB\tCS\n가\t520\t20\t70\t100\t40\n"
+    first = "팀명\tG\tPA\tAB\tR\tH\t2B\t3B\tHR\tSAC\tSF\n가\t144\t5585\t4900\t720\t1330\t240\t20\t140\t50\t45\n"
+    second = "팀명\tBB\tIBB\tHBP\tSO\tSB\tCS\n가\t520\t20\t70\t1000\t100\t40\n"
     prompts = run(["", "", "q"], [first, second])
     assert [prompt[:5] for prompt in prompts] == ["[1/4]", "[1/4]", "[2/4]"]
-    assert "아직 빈 컬럼: sb, cs, bb, ibb, hbp." in capsys.readouterr().out
+    assert "아직 빈 컬럼: sb, cs, bb, ibb, hbp, so." in capsys.readouterr().out
     assert entry.todo(raw)[0][0] == "batting"

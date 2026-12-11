@@ -12,18 +12,22 @@ COLUMNS = {
     for name, header in {
         "players": "player_id,name,birth_date,note",
         "fa_contracts": "fa_year,player_id,fa_grade,fa_type,position,prev_team,new_team,result,signed_date,"
-        "years,option_years,total,signing_bonus,salary,incentive,source_url,note",
+        "years,option_years,total,signing_bonus,salary,incentive,prev_salary,prev_salary_url,source_url,note",
         "batting_seasons": "season,player_id,team,pos,g,pa,ab,r,h,doubles,triples,hr,rbi,sb,cs,bb,ibb,hbp,so,gdp,sh,sf",
         "pitching_seasons": "season,player_id,team,g,gs,w,l,sv,hld,ip,tbf,h,hr,bb,ibb,hbp,so,r,er",
         "team_seasons": "season,team,g,w,l,d,rs,ra,pa,ab,h,doubles,triples,hr,sb,cs,bb,ibb,hbp,so,sh,sf,"
         "ip,p_h,p_hr,p_bb,p_hbp,p_so,er",
+        "crowd_predictions": "fa_year,player_id,user,years,total,submitted_at",
     }.items()
 }
+
+# 없어도 되는 파일. 없으면 빈 표로 읽는다.
+OPTIONAL = {"crowd_predictions"}
 
 # 숫자가 아닌 컬럼. ip는 "123 1/3" 같은 표기라서 따로 푼다.
 TEXT_COLUMNS = {
     "player_id", "name", "birth_date", "note", "fa_grade", "fa_type", "position", "prev_team", "new_team",
-    "result", "signed_date", "source_url", "team", "pos", "ip",
+    "result", "signed_date", "source_url", "prev_salary_url", "team", "pos", "ip", "user", "submitted_at",
 }
 
 _IP = re.compile(r"(\d+)(?:\.([012])| ([12])/3)?|([12])/3")
@@ -45,6 +49,8 @@ def read_raw(name: str, data_dir=RAW_DIR) -> pd.DataFrame:
 
 def load(name: str, data_dir=RAW_DIR) -> pd.DataFrame:
     """분석용으로 읽는다. 숫자 컬럼은 숫자, 빈칸은 NaN, ip는 이닝 수다."""
+    if name in OPTIONAL and not (Path(data_dir) / f"{name}.csv").exists():
+        return pd.DataFrame({column: pd.Series(dtype=object if column in TEXT_COLUMNS else float) for column in COLUMNS[name]})
     df = pd.read_csv(
         Path(data_dir) / f"{name}.csv",
         dtype={column: str for column in TEXT_COLUMNS},

@@ -5,7 +5,7 @@ import pandas as pd
 RUN_SB = 0.2  # 도루 하나의 득점 가치(FanGraphs wSB)
 
 # 리그 상수에 쓰는 team_seasons 컬럼. 경기 수(g)도 쓴다
-BATTING_TOTALS = ["rs", "pa", "ab", "h", "doubles", "triples", "hr", "sb", "cs", "bb", "ibb", "hbp", "sf"]
+BATTING_TOTALS = ["rs", "pa", "ab", "h", "doubles", "triples", "hr", "sb", "cs", "bb", "ibb", "hbp", "so", "sh", "sf"]
 PITCHING_TOTALS = ["ra", "ip", "p_hr", "p_bb", "p_hbp", "p_so", "er"]
 
 
@@ -46,4 +46,20 @@ def league_constants(team_seasons: pd.DataFrame) -> pd.DataFrame:
     lg["rpw"] = 9 * (t.rs / t.ip) * 1.5 + 3  # 1승에 필요한 득점
     lg["lg_pa"] = t.pa
     lg["lg_games"] = t.g / 2
+    # 성적 예측이 요소별로 쓰는 리그 평균. 타자는 타석당, 투수는 상대 타자당이다
+    hits_in_play = t.h - t.hr
+    lg["lg_bb"] = (walks + t.hbp) / t.pa
+    lg["lg_so"] = t.so / t.pa
+    lg["lg_hr"] = t.hr / t.pa
+    lg["lg_babip"] = hits_in_play / (t.ab - t.so - t.hr + t.sf)
+    lg["lg_xb"] = (t.doubles + t.triples) / hits_in_play
+    lg["lg_hbp_share"] = t.hbp / (walks + t.hbp)
+    lg["lg_triple_share"] = t.triples / (t.doubles + t.triples)
+    lg["lg_ibb"] = t.ibb / t.pa
+    lg["lg_sf"] = t.sf / t.pa
+    lg["lg_sh"] = t.sh / t.pa
+    lg["lg_p_hr"] = t.p_hr / t.pa
+    lg["lg_p_bb"] = (t.p_bb + t.p_hbp) / t.pa
+    lg["lg_p_so"] = t.p_so / t.pa
+    lg["lg_tbf_ip"] = t.pa / t.ip
     return lg

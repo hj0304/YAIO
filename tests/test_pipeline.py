@@ -31,6 +31,11 @@ def write_league(folder, n_players=60):
                                   total=round(8 * years * talent[pid] ** 4, 1)))
     contracts.append(dict(fa_year=2027, player_id=rng.choice(talent.index), prev_team="가", result="미계약"))
     write_csv(folder, "fa_contracts", contracts)
+    signed = contracts[-2]  # 2027 시장의 계약 한 건을 팬 세 명이 예측했다
+    write_csv(folder, "crowd_predictions", [
+        dict(fa_year=2027, player_id=signed["player_id"], user=user, years=3, total=signed["total"], submitted_at="2026-11-01")
+        for user in "abc"
+    ])
     return talent
 
 
@@ -64,14 +69,21 @@ def test_pipeline_runs_from_csv_to_reports(tmp_path, monkeypatch, capsys):
     page = (tmp_path / "data" / "processed" / "report.html").read_text(encoding="utf-8")
     assert page == render(results)
     assert "<h2>2027 FA 시장</h2>" in page and "<h2>2019 FA 시장</h2>" in page
-    assert "총액이 없는 선수의 계약 연수별 적정 총액" in page and "4년 계약" in page
+    assert "총액이 없는 선수의 계약 연수별 적정 총액" in page and "4년 계약" in page and "예상 총액 범위(80%)" in page
+    assert results["fa_unsigned"][["total_low", "total_high"]].notna().all(axis=None)
     assert "학습 계약 부족" in page  # 2019~2021 시장
+    # 2022~2024 시장은 앞서 예측해 본 시장이 셋보다 적어 구간을 학습 잔차로 잡았다고 적는다
+    assert results["fa_report"].band_calibrated.tolist() == [False] * 3 + [True] * 3
+    assert page.count("학습 계약의 잔차로 잡았다") == 3
     assert page.count("+1</td>") == len(MARKETS)  # 옵션이 붙은 계약은 연수를 "2+1"처럼 적는다
     assert "<h2>2027 순위 예측</h2>" in page and "모델 성적표" in page
     # 판정한 계약마다 그림이 하나씩 있고, 거품 지수와 단가 차트, 순위 분포 표가 있다
     assert page.count('<svg class="mark"') == 60 and page.count("<figure>") == 2
     assert page.count('<path class="bar') == 6 and page.count('<circle class="point"') == 6
     assert '<table class="heat">' in page and "<th>2위</th>" in page
+    # 판정마다 비슷한 과거 계약을 적고, 팬 예측이 있는 2027 시장의 두 표에만 팬 예상 열을 단다
+    assert page.count("<th>비슷한 과거 계약</th>") == len(MARKETS) + 1 and page.count("<th>팬 예상</th>") == 2
+    assert results["crowd_report"].fa_year.tolist() == [2027] and results["crowd_report"].mape_crowd.iloc[0] == 0
     assert "예측 WAR을 구한 FA 계약: 91건 / 전체 91건" in capsys.readouterr().out
 
 
@@ -81,5 +93,5 @@ def test_pipeline_runs_on_empty_templates(tmp_path):
     results = pipeline.run(tmp_path)
     assert all(table.empty for table in results.values())
     page = render(results)
-    assert page.count("아직 결과가 없다.") == 4 and "<figure>" not in page
+    assert page.count("아직 결과가 없다.") == 6 and "<figure>" not in page
     assert "standings_forecast" not in results
