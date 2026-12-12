@@ -69,6 +69,7 @@ def test_pipeline_runs_from_csv_to_reports(tmp_path, monkeypatch, capsys):
     page = (tmp_path / "data" / "processed" / "report.html").read_text(encoding="utf-8")
     assert page == render(results)
     assert "<h2>2027 FA 시장</h2>" in page and "<h2>2019 FA 시장</h2>" in page
+    assert 'id="sources"' in page and "비상업" in page
     assert "총액이 없는 선수의 계약 연수별 적정 총액" in page and "4년 계약" in page and "예상 총액 범위(80%)" in page
     assert results["fa_unsigned"][["total_low", "total_high"]].notna().all(axis=None)
     assert "학습 계약 부족" in page  # 2019~2021 시장

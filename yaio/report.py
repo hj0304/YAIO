@@ -86,6 +86,7 @@ figure svg { width: 100%; height: auto; }
 </head>
 <body>
 <h1>YAIO FA 계약 판정</h1>
+<p class="note">비상업 개인 포트폴리오로 만든 분석이다. 구단이나 KBO의 공식 자료가 아니다. 데이터 출처는 <a href="#sources">맨 아래</a>에 적었다.</p>
 <p class="note">금액 단위는 억 원이다. 적정 총액은 그 시장보다 앞선 시장의 계약만으로 학습한 모델의 값이다. 총액에는 옵션 기간의 금액이 들어 있어, 연평균은 보장 연수와 옵션 연수를 더한 기간으로 나눈다.</p>
 <p class="note">
 <span class="key"><svg width="28" height="12"><rect class="band" y="2" width="28" height="8" rx="4"/></svg>80% 구간</span>
@@ -116,6 +117,18 @@ document.addEventListener("scroll", () => { tip.hidden = true; }, true);
 </body>
 </html>
 """
+
+_SOURCES = """<section id="sources"><h2>데이터 출처</h2>
+<p class="note">원본 기록은 이 페이지와 저장소에 올리지 않는다. 이 페이지에는 그 기록으로 계산한 예측과 판정만 있다.</p>
+<ul class="note">
+<li>FA 계약과 직전 연봉: 언론 기사와 구단 보도자료</li>
+<li>선수 시즌 기록: 한국어 위키백과 선수 문서(CC BY-SA 4.0), 빈칸은 선수별 시즌 기록 파일로 채움. 2027 FA 시장 선수의 2026 시즌은 KBO 기록실 화면을 보고 옮겨 적음</li>
+<li>구단 승패: 한국어 위키백과 시즌 문서(CC BY-SA 4.0)</li>
+<li>구단 타격·투구 합계: Kaggle의 mattop KBO 구단 타격·투구 데이터셋(CC0), netsong KBO Player Stats 1982–2026(CC BY-NC-SA 4.0)</li>
+<li>WAR, wOBA, Marcel 공식: FanGraphs, Tom Tango</li>
+</ul>
+<p class="note">각 출처의 라이선스 조건을 따르며 상업적으로 쓰지 않는다. 코드: <a href="https://github.com/hj0304/YAIO">github.com/hj0304/YAIO</a></p>
+</section>"""
 
 _VERDICT_CLASS = {"오버페이": "over", "다소 비쌈": "lean-over", "적정": "fair", "다소 쌈": "lean-under", "염가": "under"}
 _RANK_BINS = [0.005, 0.05, 0.10, 0.15, 0.20, 0.30, 0.45]  # 순위 확률을 색 7단계로 나누는 경계
@@ -336,7 +349,7 @@ def render(results: dict[str, pd.DataFrame]) -> str:
     years = sorted(features.fa_year.unique(), reverse=True)
     links = [f'<a href="#market-{year}">{year} 시장</a>' for year in years]
     links += ['<a href="#bubble">시장 거품 지수</a>', '<a href="#standings">순위 예측</a>',
-              '<a href="#scorecard">모델 성적표</a>']
+              '<a href="#scorecard">모델 성적표</a>', '<a href="#sources">데이터 출처</a>']
     parts = [f"<nav>{''.join(links)}</nav>"]
     parts += [_market(year, features, verdicts, unsigned, results["fa_crowd"], fa) for year in years]
 
@@ -401,4 +414,5 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         "모델 오차(승)": _fixed(standings.mae_win_pct * 144, 1), "순위 상관": _fixed(standings.rank_corr, 2),
     }))
     parts.append("</section>")
+    parts.append(_SOURCES)
     return _PAGE.replace("{body}", "\n".join(parts))
