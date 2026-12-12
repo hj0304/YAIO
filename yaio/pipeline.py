@@ -8,8 +8,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from .crowd import consensus, scorecard
 from .data import RAW_DIR, load
-from .fa_price import backtest, build_features, price_unsigned
+from .fa_price import backtest, build_features, price_unsigned, realized_value
 from .league import league_constants
 from .projection import backtest_projections
 from .report import render
@@ -27,6 +28,7 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
     pitchers = pitcher_values(load("pitching_seasons", data_dir), league)
     features = build_features(load("fa_contracts", data_dir), players, batters, pitchers, league)
     verdicts, report = backtest(features)
+    crowd = consensus(load("crowd_predictions", data_dir))
     results = {
         "league": league.reset_index(),
         "batter_values": batters,
@@ -34,7 +36,10 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
         "fa_features": features,
         "fa_verdicts": verdicts,
         "fa_report": report,
+        "fa_realized": realized_value(verdicts, batters, pitchers),
         "fa_unsigned": price_unsigned(features),
+        "fa_crowd": crowd,
+        "crowd_report": scorecard(crowd, verdicts),
         "projection_report": backtest_projections(batters, pitchers, players, league),
         "standings_report": backtest_baseline(teams),
     }

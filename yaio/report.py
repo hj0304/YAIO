@@ -10,6 +10,8 @@ from html import escape
 import numpy as np
 import pandas as pd
 
+from .crowd import MIN_VOTES
+
 _PAGE = """<!doctype html>
 <html lang="ko">
 <head>
@@ -46,10 +48,13 @@ th:first-child, td:first-child { text-align: left; }
 .key { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.9rem; white-space: nowrap; }
 .mark { vertical-align: middle; }
 .band { fill: var(--grid); }
+.band-inner { fill: var(--axis); }
 .fair-line { stroke: var(--ink-2); stroke-width: 1; }
 .dot { stroke: var(--surface); stroke-width: 2; }
 .over { fill: var(--red); }
 .under { fill: var(--blue); }
+.lean-over { fill: var(--red); fill-opacity: 0.4; }
+.lean-under { fill: var(--blue); fill-opacity: 0.4; }
 .fair { fill: var(--ink-2); }
 .charts { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
 figure { margin: 0; flex: 1 1 360px; max-width: 480px; }
@@ -83,11 +88,15 @@ figure svg { width: 100%; height: auto; }
 <h1>YAIO FA 계약 판정</h1>
 <p class="note">금액 단위는 억 원이다. 적정 총액은 그 시장보다 앞선 시장의 계약만으로 학습한 모델의 값이다. 총액에는 옵션 기간의 금액이 들어 있어, 연평균은 보장 연수와 옵션 연수를 더한 기간으로 나눈다.</p>
 <p class="note">
-<span class="key"><svg width="28" height="12"><rect class="band" y="2" width="28" height="8" rx="4"/></svg>적정 구간</span>
+<span class="key"><svg width="28" height="12"><rect class="band" y="2" width="28" height="8" rx="4"/></svg>80% 구간</span>
+<span class="key"><svg width="28" height="12"><rect class="band-inner" y="2" width="28" height="8" rx="4"/></svg>50% 구간</span>
 <span class="key"><svg width="6" height="14"><line class="fair-line" x1="3" x2="3" y1="0" y2="14"/></svg>적정 총액</span>
 <span class="key"><svg width="14" height="14"><circle class="dot over" cx="7" cy="7" r="5"/></svg>오버페이</span>
+<span class="key"><svg width="14" height="14"><circle class="dot lean-over" cx="7" cy="7" r="5"/></svg>다소 비쌈</span>
 <span class="key"><svg width="14" height="14"><circle class="dot fair" cx="7" cy="7" r="5"/></svg>적정</span>
+<span class="key"><svg width="14" height="14"><circle class="dot lean-under" cx="7" cy="7" r="5"/></svg>다소 쌈</span>
 <span class="key"><svg width="14" height="14"><circle class="dot under" cx="7" cy="7" r="5"/></svg>염가</span>
+<br>50% 구간 안이면 적정, 80% 구간 안이면 다소 비쌈·다소 쌈, 그 밖이면 오버페이·염가다. 적정가 15억 미만 계약은 오차가 커서 구간을 따로 잡는다.
 <br>점은 실제 총액이다. 가로축은 실제 총액 ÷ 적정 총액의 로그 눈금이고, 1/4배보다 작거나 4배보다 큰 값은 끝에 붙여 그린다.
 </p>
 {body}
@@ -108,7 +117,7 @@ document.addEventListener("scroll", () => { tip.hidden = true; }, true);
 </html>
 """
 
-_VERDICT_CLASS = {"오버페이": "over", "적정": "fair", "염가": "under"}
+_VERDICT_CLASS = {"오버페이": "over", "다소 비쌈": "lean-over", "적정": "fair", "다소 쌈": "lean-under", "염가": "under"}
 _RANK_BINS = [0.005, 0.05, 0.10, 0.15, 0.20, 0.30, 0.45]  # 순위 확률을 색 7단계로 나누는 경계
 _W, _H, _LEFT, _RIGHT, _TOP, _BOTTOM = 460, 220, 44, 16, 22, 30  # 차트 크기와 여백
 
@@ -143,7 +152,7 @@ def _table(columns: dict, raw: str | None = None) -> str:
 
 
 def _mark(row) -> str:
-    """적정 구간(띠)과 적정 총액(세로선)에 견준 실제 총액(점). 가로축은 실제 ÷ 적정의 로그 눈금이다."""
+    """80%·50% 구간(띠)과 적정 총액(세로선)에 견준 실제 총액(점). 가로축은 실제 ÷ 적정의 로그 눈금이다."""
     def x(amount):
         return 6 + 156 * (np.clip(np.log2(amount / row.fair_linear), -2, 2) + 2) / 4
 
@@ -151,13 +160,23 @@ def _mark(row) -> str:
     return (
         f'<svg class="mark" width="168" height="20" role="img" aria-label="{tip}" data-tip="{tip}">'
         f'<rect class="band" x="{x(row.fair_low):.1f}" y="6" width="{x(row.fair_high) - x(row.fair_low):.1f}" '
-        f'height="8" rx="4"/><line class="fair-line" x1="84" x2="84" y1="3" y2="17"/>'
+        f'height="8" rx="4"/><rect class="band-inner" x="{x(row.fair_inner_low):.1f}" y="6" '
+        f'width="{x(row.fair_inner_high) - x(row.fair_inner_low):.1f}" height="8" rx="4"/>'
+        f'<line class="fair-line" x1="84" x2="84" y1="3" y2="17"/>'
         f'<circle class="dot {_VERDICT_CLASS[row.verdict]}" cx="{x(row.total):.1f}" cy="10" r="5"/></svg>'
     )
 
 
-def _market(year: int, features: pd.DataFrame, verdicts: pd.DataFrame, unsigned: pd.DataFrame) -> str:
+def _crowd_text(players: pd.Series, crowd: pd.DataFrame) -> pd.Series:
+    """팬 예상(연수 중앙값, 총액 중앙값, 예측 수)을 "4년 80.0억 (12명)"처럼 적는다."""
+    text = crowd.apply(lambda row: f"{row.crowd_years:g}년 {row.crowd_total:,.1f}억 ({row.votes:.0f}명)", axis=1)
+    return players.map(text.astype(object)) if len(crowd) else pd.Series(index=players.index, dtype=object)
+
+
+def _market(year: int, features: pd.DataFrame, verdicts: pd.DataFrame, unsigned: pd.DataFrame, crowd: pd.DataFrame,
+            fa: pd.DataFrame) -> str:
     rows = features[features.fa_year == year]
+    fans = crowd[crowd.fa_year == year].set_index("player_id")
     signed, waiting = rows[rows.total.notna()], rows[rows.total.isna()]
     judged = verdicts[verdicts.fa_year == year].set_index("player_id")
     fair = signed.player_id.map(judged.fair_linear)
@@ -165,7 +184,7 @@ def _market(year: int, features: pd.DataFrame, verdicts: pd.DataFrame, unsigned:
     marks = [_mark(judged.loc[pid]) if pid in judged.index else "" for pid in signed.player_id]
     reason = pd.Series(np.where(signed.proj_war.isna(), "기록 없음", "학습 계약 부족"), index=signed.index)
     option = signed.option_years.fillna(0)
-    html = f'<section id="market-{year}"><h2>{year} FA 시장</h2>' + _table({
+    columns = {
         "선수": _name(signed.player_id),
         "계약 구단": signed.new_team,
         "결과": signed.result,
@@ -175,18 +194,39 @@ def _market(year: int, features: pd.DataFrame, verdicts: pd.DataFrame, unsigned:
         "예측 WAR": signed.proj_war,
         "적정 총액": fair,
         "적정 구간": band,
+        "시장 예상": signed.player_id.map(judged.market_linear),
         "적정가 대비 실제": pd.Series(marks, index=signed.index, dtype=object),
         "적정 연평균": fair / signed.term,
         "거품도": _percent(signed.player_id.map(judged.overpay), signed=True),
         "판정": reason.where(~signed.player_id.isin(judged.index), signed.player_id.map(judged.verdict)),
-    }, raw="적정가 대비 실제")
+        "비슷한 과거 계약": signed.player_id.map(judged.comparables),
+    }
+    if len(fans):
+        columns["팬 예상"] = _crowd_text(signed.player_id, fans)
+    html = f'<section id="market-{year}"><h2>{year} FA 시장</h2>'
+    scored = fa[fa.fa_year == year]
+    if len(scored) and not scored.band_calibrated.iloc[0]:
+        html += ('<p class="note">이 시장은 앞서 예측해 본 시장이 적어, 적정 구간을 학습 계약의 잔차로 잡았다. '
+                 '이렇게 잡은 구간은 실제 오차보다 좁아서(2015~2017 시장에서 80% 구간이 70%만 덮었다) 오버페이·염가가 실제보다 많이 나온다.</p>')
+    html += _table(columns, raw="적정가 대비 실제")
     if len(waiting):
         priced = unsigned[unsigned.fa_year == year].set_index("player_id")
         columns = {"선수": _name(waiting.player_id), "원소속": waiting.prev_team, "예측 WAR": waiting.proj_war}
         for column in priced.columns[priced.columns.str.startswith("fair_")]:
             columns[f"{column[5:-1]}년 계약"] = waiting.player_id.map(priced[column])
         columns["구간"] = waiting.player_id.map(_range(priced.band_low, priced.band_high, "×{:.2f} ~ ×{:.2f}"))
-        html += "<h3>총액이 없는 선수의 계약 연수별 적정 총액</h3>" + _table(columns)
+        columns["예상 연수"] = _fixed(waiting.player_id.map(priced.term_expected), 0)
+        chances = priced[priced.columns[priced.columns.str.startswith("p_")]]
+        labels = ["1년", "2년", "3년", "4년", "5년+"]
+        text = chances.apply(lambda row: " · ".join(f"{label} {p:.0%}" for label, p in zip(labels, row) if p >= 0.1), axis=1)
+        columns["연수 확률"] = waiting.player_id.map(text.astype(object))
+        columns["예상 총액"] = waiting.player_id.map(priced.total_expected)
+        columns["예상 총액 범위(80%)"] = waiting.player_id.map(_range(priced.total_low, priced.total_high, "{:,.1f} ~ {:,.1f}").where(priced.total_low.notna()))
+        if len(fans):
+            columns["팬 예상"] = _crowd_text(waiting.player_id, fans)
+        columns["비슷한 과거 계약"] = waiting.player_id.map(priced.comparables)
+        html += ('<h3>총액이 없는 선수의 계약 연수별 적정 총액</h3><p class="note">예상 연수와 예상 총액은 시장이 실제로 줄 법한 계약이다. 예상 연수는 연수 확률의 중앙값이다. 연수 확률은 10% 이상인 것만 적었고, 예상 총액은 연수별 시장 예상가를 그 확률로 가중한 값이다. '
+                 "계약 전 예측은 오차가 커서 범위가 넓다. 범위는 앞선 시장들에서 계약 전 예상 총액이 실제로 빗나간 정도로 잡았다(모델 성적표 참고). 비슷한 과거 계약은 연수를 빼고 예측 WAR, 나이, 예상 출장량이 가까운 계약이다.</p>") + _table(columns)
     return html + "</section>"
 
 
@@ -298,7 +338,7 @@ def render(results: dict[str, pd.DataFrame]) -> str:
     links += ['<a href="#bubble">시장 거품 지수</a>', '<a href="#standings">순위 예측</a>',
               '<a href="#scorecard">모델 성적표</a>']
     parts = [f"<nav>{''.join(links)}</nav>"]
-    parts += [_market(year, features, verdicts, unsigned) for year in years]
+    parts += [_market(year, features, verdicts, unsigned, results["fa_crowd"], fa) for year in years]
 
     parts.append('<section id="bubble"><h2>시장 거품 지수</h2>')
     parts.append('<p class="note">거품 지수는 그 시장 계약들의 거품도(실제 총액 ÷ 적정 총액 − 1) 중앙값이다. 0보다 크면 그 시장이 앞선 시장들의 시세보다 비쌌다는 뜻이다.</p>')
@@ -330,10 +370,25 @@ def render(results: dict[str, pd.DataFrame]) -> str:
     parts.append("</section>")
 
     parts.append('<section id="scorecard"><h2>모델 성적표</h2>')
-    parts.append('<h3>FA 적정가</h3><p class="note">총액 오차(MAPE)를 "예측 WAR × 고정 단가" 기준선과 비교한다. 구간 적중률의 목표는 80%다.</p>')
+    parts.append('<h3>FA 적정가</h3><p class="note">총액 오차(MAPE)를 "예측 WAR × 고정 단가" 기준선과 비교한다. 두 구간 적중률의 목표는 각각 80%와 50%다. 구간은 앞선 시장들을 예측했을 때 실제로 난 오차로 잡는다. 시장 예상가는 적정가 모델에 최근 다섯 시즌의 실적을 더한 것이다. 적정가와 시장 예상가는 계약 연수를 알고 매긴 값이고, 계약 전 예상 총액은 연수까지 예측한 값이다.</p>')
     parts.append(_table({
         "시장": fa.fa_year, "계약 수": fa.contracts, "기준선 MAPE": _percent(fa.mape_baseline),
-        "모델 MAPE": _percent(fa.mape_linear), "구간 적중률": _percent(fa.in_band),
+        "적정가 MAPE": _percent(fa.mape_linear), "시장 예상가 MAPE": _percent(fa.mape_market),
+        "80% 구간 적중률": _percent(fa.in_band), "50% 구간 적중률": _percent(fa.in_inner),
+        "예상 연수 적중률": _percent(fa.hit_term), "계약 전 예상 총액 MAPE": _percent(fa.mape_presign),
+        "계약 전 범위 적중률": _percent(fa.in_presign_band),
+    }))
+    realized = results["fa_realized"]
+    parts.append('<h3>판정 사후 검증</h3><p class="note">판정을 받은 계약이 계약 기간에 실제로 낸 성적이다. 끝나지 않은 계약은 지나간 시즌과 그만큼의 금액만 센다. 판정이 맞다면 오버페이 계약의 WAR 1당 금액이 가장 크다.</p>')
+    parts.append(_table({
+        "판정": realized.verdict, "계약 수": realized.contracts, "치른 시즌": _fixed(realized.seasons, 0), "치른 금액(억)": _fixed(realized.cost, 0),
+        "실제 WAR": _fixed(realized.war, 1), "WAR 1당 금액(억)": _fixed(realized.cost_per_war, 1), "시즌당 WAR": _fixed(realized.war_per_season, 2),
+    }))
+    crowd = results["crowd_report"]
+    parts.append(f'<h3>팬 예측과 모델</h3><p class="note">팬 {MIN_VOTES}명 이상이 계약 전에 예측한 계약만 센다. 팬 예상은 예측의 중앙값이고, 모델 값은 연수까지 예측한 계약 전 예상 총액이다. 팬은 경쟁 구단이나 구단 사정 같은 기록 밖의 소식을 보고 예측한다.</p>')
+    parts.append(_table({
+        "시장": crowd.fa_year, "계약 수": crowd.contracts, "팬 예상 MAPE": _percent(crowd.mape_crowd),
+        "모델 MAPE": _percent(crowd.mape_model), "팬 예상 연수 적중률": _percent(crowd.hit_term_crowd),
     }))
     parts.append('<h3>성적 예측</h3><p class="note">다음 시즌 WAR의 평균절대오차를 "직전 시즌 그대로" 기준선과 비교한다.</p>')
     parts.append(_table({

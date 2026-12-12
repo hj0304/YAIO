@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from .data import COLUMNS, RAW_DIR, TEXT_COLUMNS, parse_ip, read_raw
+from .data import COLUMNS, OPTIONAL, RAW_DIR, TEXT_COLUMNS, parse_ip, read_raw
 from .league import BATTING_TOTALS, PITCHING_TOTALS
 
 ERROR = "오류"  # 고쳐야 하는 값
@@ -27,6 +27,7 @@ REQUIRED = {
     "batting_seasons": ["season", "player_id", "team"],
     "pitching_seasons": ["season", "player_id", "team"],
     "team_seasons": ["season", "team"],
+    "crowd_predictions": ["fa_year", "player_id", "user", "years", "total"],
 }
 KEYS = {
     "players": ["player_id"],
@@ -34,8 +35,9 @@ KEYS = {
     "batting_seasons": ["season", "player_id"],
     "pitching_seasons": ["season", "player_id"],
     "team_seasons": ["season", "team"],
+    "crowd_predictions": [],  # 한 사람이 같은 선수를 다시 예측할 수 있다
 }
-DATE_COLUMNS = {"birth_date", "signed_date"}
+DATE_COLUMNS = {"birth_date", "signed_date", "submitted_at"}
 
 
 @dataclass(frozen=True)
@@ -103,8 +105,9 @@ class _Checker:
                 number = pd.to_numeric(text.where(filled), errors="coerce")
                 self.flag(filled & (number.isna() | (number < 0)), ERROR, f"{column}: 0 이상의 숫자가 아니다", column)
         keys = KEYS[table]
-        duplicated = df.duplicated(keys, keep=False) & (df[keys] != "").all(axis=1)
-        self.flag(duplicated, ERROR, f"{' + '.join(keys)}: 같은 값이 여러 줄에 있다")
+        if keys:
+            duplicated = df.duplicated(keys, keep=False) & (df[keys] != "").all(axis=1)
+            self.flag(duplicated, ERROR, f"{' + '.join(keys)}: 같은 값이 여러 줄에 있다")
 
 
 def _check_players(check: _Checker):
@@ -168,12 +171,21 @@ def _check_teams(check: _Checker):
                 check.issues.append(Issue(check.table, None, ERROR, message))
 
 
+def _check_crowd(check: _Checker):
+    df, n = check.df, _numbers(check.df)
+    check.flag(n.years < 1, ERROR, "years가 1보다 작다", "years")
+    check.flag(n.total <= 0, ERROR, "total이 0 이하다", "total")
+    again = df.duplicated(["fa_year", "player_id", "user"], keep=False) & (df.user != "")
+    check.flag(again, CHECK, "같은 사람이 같은 선수를 여러 번 예측했다. submitted_at이 가장 늦은 것만 센다")
+
+
 _TABLE_CHECKS = {
     "players": _check_players,
     "fa_contracts": _check_fa_contracts,
     "batting_seasons": _check_batting,
     "pitching_seasons": _check_pitching,
     "team_seasons": _check_teams,
+    "crowd_predictions": _check_crowd,
 }
 
 
@@ -182,6 +194,8 @@ def validate(data_dir=RAW_DIR) -> list[Issue]:
     tables: dict[str, pd.DataFrame] = {}
     for table, columns in COLUMNS.items():
         if not (Path(data_dir) / f"{table}.csv").exists():
+            if table in OPTIONAL:
+                continue
             issues.append(Issue(table, None, ERROR, "파일이 없다"))
             continue
         df = read_raw(table, data_dir)
