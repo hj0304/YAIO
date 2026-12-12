@@ -152,6 +152,8 @@ python -m venv .venv
 
 `yaio.validate`는 `data/raw/`의 입력값을 검산하고, `yaio.coverage`는 어떤 기록이 아직 없는지 보여 주고, `yaio.pipeline`은 결과 표를 계산해 `data/processed/`에 CSV와 `report.html`로 저장한다.
 
+보고서는 GitHub Pages로 공개한다(저장소의 `docs/index.html`). 결과를 새로 계산했으면 `data/processed/report.html`을 `docs/index.html`로 복사해 커밋한다. 원본 기록은 올리지 않고 계산 결과만 올린다.
+
 기록은 표를 복사한 뒤 `yaio.entry`(차례로 물어 주는 도우미)나 `yaio.paste`(표 하나씩)로 넣을 수 있다. 사용법은 [data/README.md](data/README.md)에 있다.
 
 ## 데이터
