@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .crowd import MIN_VOTES
+from .rumors import METHODS
 
 _PAGE = """<!doctype html>
 <html lang="ko">
@@ -374,6 +375,80 @@ def _compensation(results: dict[str, pd.DataFrame]) -> str:
     return "\n".join(parts)
 
 
+def _destination(results: dict[str, pd.DataFrame]) -> str:
+    """행선지 예측. 미계약 FA가 남을 확률과 옮긴다면 갈 구단, 최근 시장의 사후 확인, 교차 검증 성적."""
+    open_, backtest, report = results["destination_open"], results["destination_backtest"], results["destination_report"]
+    parts = ['<section id="destination"><h2>행선지 예측</h2>',
+             '<p class="note">FA 한 명이 구단 하나를 고른다고 보고 구단마다 확률을 매긴다(조건부 로짓). 원 소속구단인지, 선수의 나이와 예측 WAR, '
+             '그 구단의 같은 포지션 주전 전력, 직전 시즌 승률을 쓴다. 구단 예산과 선수 본인의 뜻은 모델이 모른다. '
+             '과거 이적에서 실제 행선지가 상위 3구단에 든 비율이 절반쯤이라, 후보를 좁히는 참고로만 본다.</p>']
+    if len(open_):
+        first = open_[open_.order == 1].set_index("player_id")
+        teams = open_.assign(text=open_.team + " " + _percent(open_.prob)).groupby("player_id", sort=False).text.agg(", ".join)
+        parts.append(f"<h3>{int(open_.fa_year.iloc[0])} 시장 미계약 선수</h3>")
+        parts.append('<p class="note">이적 후보 구단의 확률은 구단을 옮긴다고 할 때의 값이다.</p>')
+        parts.append(_table({
+            "선수": _name(first.index.to_series()), "원 소속": first.prev_team, "남을 확률": _percent(first.p_stay), "옮긴다면 갈 구단": teams.reindex(first.index),
+        }))
+    moved = backtest[backtest.moved.astype(bool)]
+    if len(moved):
+        latest = moved[moved.fa_year == moved.fa_year.max()]
+        parts.append(f'<h3>{latest.fa_year.iloc[0]} 시장 이적 확인</h3><p class="note">이 시장을 빼고 학습한 모델이 실제 행선지를 다른 구단들 가운데 몇 번째로 꼽았는지다.</p>')
+        parts.append(_table({
+            "FA": _name(latest.player_id), "이적": latest.prev_team + " → " + latest.new_team, "남을 확률": _percent(latest.p_stay),
+            "모델 순위": latest["rank"].map("{:.0f}".format) + " / " + latest.teams.astype(str), "모델 확률": _percent(latest.prob),
+        }))
+    if len(report):
+        parts.append(f'<h3>교차 검증</h3><p class="note">시장 하나를 빼고 학습해 그 시장의 계약 {report.contracts.iloc[0]}건(이적 {report.moved.iloc[0]}건)을 예측했다. '
+                     '남을 확률은 Brier 점수(작을수록 좋다)로 보고, 기준선은 모든 선수에게 전체 잔류율을 주는 것이다. 행선지의 기준선은 무작위다.</p>')
+        parts.append(_table({
+            "방법": report.method, "남을 확률 Brier": _fixed(report.stay_brier, 3), "행선지 1순위 적중": _percent(report.top1),
+            "상위 3구단 적중": _percent(report.top3), "평균 순위": _fixed(report.mean_rank, 1),
+        }))
+    parts.append("</section>")
+    return "\n".join(parts)
+
+
+_RUMOR_SPLITS = {"5겹": "5겹 교차", "앞→뒤": "앞 → 뒤", "뒤→앞": "뒤 → 앞"}
+
+
+def _rumors(report: pd.DataFrame) -> str:
+    """FA 기사 제목 신뢰 등급 분류기 비교. 방법마다 검증 방식별 macro-F1."""
+    scores = report.pivot(index="method", columns="split", values="macro_f1").reindex([method for method in METHODS if method in set(report.method)])
+    trained = report.drop_duplicates("method").set_index("method").parameters.reindex(scores.index)
+    count = f" {report.test.max():.0f}건" if "test" in report and report.test.notna().any() else ""
+    return "\n".join([
+        '<section id="rumors"><h2>루머 신뢰 등급 분류</h2>',
+        f'<p class="note">스토브리그 기사 제목{count}을 공식 발표, 당사자발 구체 보도, 기자 관측, 단순 언급 네 등급으로 나눈다. 제목만 보고 본문은 읽지 않는다. '
+        '점수는 네 등급의 F1 평균(macro-F1)이다. 5겹 교차는 같은 계약을 다룬 기사가 학습과 평가에 함께 들어갈 수 있어 후하고, '
+        '시장 기간을 나눠 한쪽으로 학습하고 다른 쪽을 평가한 값이 처음 보는 선수와 계약에 대한 성적이다. '
+        '"앞 → 뒤"는 2020~2023 시장의 기사로 학습해 2024~2027 시장의 기사를 평가한 것이고 "뒤 → 앞"은 그 반대다. 기사 제목은 싣지 않는다.</p>',
+        _table({"방법": scores.index.map(METHODS), "학습한 가중치 수": trained.map("{:,.0f}".format).replace("0", "없음"),
+                **{name: _fixed(scores[split], 3) for split, name in _RUMOR_SPLITS.items() if split in scores}}),
+        "</section>",
+    ])
+
+
+def _agent(evals: pd.DataFrame) -> str:
+    """질의응답 Agent 평가. 실행(모델, 도구 유무)마다 정답 수와 지어낸 숫자가 든 답의 수."""
+    rows = []
+    for run, group in evals.groupby("run", sort=False):
+        grounded = group[group["종류"] != "none"]
+        rows.append({
+            "답변 모델": run.removesuffix("_baseline"), "도구": "없음(기준선)" if run.endswith("_baseline") else "있음", "질문 수": len(group),
+            "정답(낱말 채점)": int(group["정답"].sum()), "지어낸 숫자가 든 답": int(group["지어낸 숫자"].fillna("").astype(str).str.strip().ne("").sum()),
+            "근거를 적은 답": f"{int(grounded['근거 표기'].sum())} / {len(grounded)}", "질문당 초(중앙값)": group["초"].median(),
+        })
+    return "\n".join([
+        '<section id="agent"><h2>질의응답 Agent 평가</h2>',
+        '<p class="note">직접 만든 질문에 Agent가 답하게 하고 정답 수를 센다. Agent는 이 페이지의 계산 결과와 KBO 규정 조문을 도구로 불러 답하고, '
+        '기준선은 같은 모델에게 도구 없이 묻는 것이다. 지어낸 숫자는 답에 나온 숫자 가운데 질문에도 도구 결과에도 없는 것이다. '
+        '정답은 정답 낱말이 답에 들어 있는지로 채점해 어림값이고, 도구 결과에 있는 숫자를 엉뚱한 자리에 쓴 답은 지어낸 숫자로 잡히지 않는다.</p>',
+        _table(pd.DataFrame(rows).to_dict("list")),
+        "</section>",
+    ])
+
+
 def render(results: dict[str, pd.DataFrame]) -> str:
     """pipeline.run()의 결과를 HTML 문서로 만든다."""
     features, verdicts, unsigned = results["fa_features"], results["fa_verdicts"], results["fa_unsigned"]
@@ -383,6 +458,12 @@ def render(results: dict[str, pd.DataFrame]) -> str:
     links += ['<a href="#bubble">시장 거품 지수</a>', '<a href="#standings">순위 예측</a>']
     if "compensation_report" in results:
         links.append('<a href="#compensation">보상선수 예측</a>')
+    if "destination_report" in results:
+        links.append('<a href="#destination">행선지 예측</a>')
+    if "rumor_report" in results:
+        links.append('<a href="#rumors">루머 등급 분류</a>')
+    if "agent_eval" in results:
+        links.append('<a href="#agent">Agent 평가</a>')
     links += ['<a href="#scorecard">모델 성적표</a>', '<a href="#sources">데이터 출처</a>']
     parts = [f"<nav>{''.join(links)}</nav>"]
     parts += [_market(year, features, verdicts, unsigned, results["fa_crowd"], fa) for year in years]
@@ -418,6 +499,12 @@ def render(results: dict[str, pd.DataFrame]) -> str:
 
     if "compensation_report" in results:
         parts.append(_compensation(results))
+    if "destination_report" in results:
+        parts.append(_destination(results))
+    if "rumor_report" in results:
+        parts.append(_rumors(results["rumor_report"]))
+    if "agent_eval" in results:
+        parts.append(_agent(results["agent_eval"]))
 
     parts.append('<section id="scorecard"><h2>모델 성적표</h2>')
     parts.append('<h3>FA 적정가</h3><p class="note">총액 오차(MAPE)를 "예측 WAR × 고정 단가" 기준선과 비교한다. 두 구간 적중률의 목표는 각각 80%와 50%다. 구간은 앞선 시장들을 예측했을 때 실제로 난 오차로 잡는다. 시장 예상가는 적정가 모델에 최근 다섯 시즌의 실적을 더한 것이다. 적정가와 시장 예상가는 계약 연수를 알고 매긴 값이고, 계약 전 예상 총액은 연수까지 예측한 값이다.</p>')
