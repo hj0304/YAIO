@@ -6,9 +6,10 @@ requires-python = ">=3.12"
 dependencies = ["numpy", "pandas"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
-experiments = ["scikit-learn"]
+dev = ["pytest", "httpx"]
+experiments = ["scikit-learn", "peft"]
 rules = ["pypdfium2", "sentence-transformers>=6.0", "kiwipiepy"]
+app = ["fastapi", "uvicorn", "langgraph", "langchain-google-genai", "langchain-openai", "mcp>=2"]
 
 [build-system]
 requires = ["setuptools>=68"]
@@ -16,6 +17,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["yaio"]
+
+[tool.setuptools.package-data]
+yaio = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

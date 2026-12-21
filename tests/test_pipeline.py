@@ -96,3 +96,23 @@ def test_pipeline_runs_on_empty_templates(tmp_path):
     page = render(results)
     assert page.count("아직 결과가 없다.") == 6 and "<figure>" not in page
     assert "standings_forecast" not in results
+
+
+def test_report_shows_saved_rumor_and_agent_evaluations(tmp_path):
+    for name in ["team_seasons", "players", "batting_seasons", "pitching_seasons", "fa_contracts"]:
+        write_csv(tmp_path, name, [])
+    assert pipeline.saved_evaluations(tmp_path) == {}
+    pd.DataFrame([
+        dict(method=method, split=split, macro_f1=score, parameters=parameters, test=test)
+        for method, parameters, scores in [("lora", 900, [0.7, 0.6]), ("keyword", 0, [0.5, 0.4])]
+        for (split, test), score in zip([("5겹", 30), ("앞→뒤", 20)], scores)
+    ]).to_csv(tmp_path / "rumor_report.csv", index=False)
+    answers = pd.DataFrame({"번호": [1, 2], "종류": ["fa", "none"], "정답": [1, 0], "지어낸 숫자": ["", "3 7"], "근거 표기": [1, 0], "초": [2.0, 4.0]})
+    answers.to_csv(tmp_path / "agent_eval_모델.csv", index=False)
+    answers.assign(정답=0).to_csv(tmp_path / "agent_eval_모델_baseline.csv", index=False)
+    saved = pipeline.saved_evaluations(tmp_path)
+    page = render({**pipeline.run(tmp_path), **saved})
+    assert 'href="#rumors"' in page and 'href="#agent"' in page and "기사 제목 30건" in page
+    # 방법은 정해 둔 순서(기준선 먼저)로, 검증 방식은 열로 놓는다
+    assert page.index("키워드 규칙(기준선)") < page.index("작은 인코더(roberta-small) LoRA") and "<td>0.600</td>" in page and "<td>없음</td>" in page
+    assert page.count("<td>모델</td>") == 2 and "<td>없음(기준선)</td>" in page and "<td>1 / 1</td>" in page

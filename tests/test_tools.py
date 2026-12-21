@@ -1,0 +1,97 @@
+"""도구 함수 테스트. 가짜 리그의 결과 표를 읽어, 질문에 답할 모양으로 꺼내는지 확인한다."""
+import pandas as pd
+import pytest
+
+from yaio import tools
+
+
+@pytest.fixture(autouse=True)
+def use_processed(processed, monkeypatch):
+    monkeypatch.setattr(tools, "DIR", processed)
+    tools._cache.clear()
+
+
+def test_num_drops_trailing_zeros():
+    assert [tools._num(54.0), tools._num(37.31), tools._num(0.9101, 2), tools._num(100)] == ["54", "37.3", "0.91", "100"]
+
+
+def test_fa_contract_judged_unsigned_and_unknown(processed):
+    features = pd.read_csv(processed / "fa_features.csv")
+    market = features[features.fa_year == 2027]
+    signed, waiting = market[market.total.notna()].iloc[0], market[market.total.isna()].iloc[0]
+
+    judged = tools.fa_contract(signed.player_id.split("_")[0], 2027)["계약"][0]
+    assert judged["FA 시장"] == 2027 and judged["판정"] in ["염가", "다소 쌈", "적정", "다소 비쌈", "오버페이"]
+    assert judged["계약"].endswith("억") and "~" in judged["적정 구간(80%)"] and judged["적정 금액"].endswith("억")
+
+    entries = tools.fa_contract(waiting.player_id.split("_")[0])["계약"]
+    assert entries[0]["결과"] == "미계약" and "예상 계약" in entries[0] and "4년" in entries[0]["연수별 적정 금액"]
+    assert [entry["FA 시장"] for entry in entries] == sorted((entry["FA 시장"] for entry in entries), reverse=True)
+
+    early = features[features.fa_year == 2019].iloc[0]  # 학습 계약이 모자라 판정이 없는 시장
+    assert tools.fa_contract(early.player_id.split("_")[0], 2019)["계약"][0]["판정"].startswith("없음")
+    assert "찾지 못했다" in tools.fa_contract("없는선수")["결과"]
+
+
+def test_fa_market_lists_contracts_and_bubble_history():
+    market = tools.fa_market()
+    assert market["FA 시장"] == 2027 and market["계약한 선수"] == 10 and market["미계약 선수"] == 1
+    assert len(market["계약"]) == 10 and sum(market["판정 분포"].values()) == 10
+    assert len(market["미계약 선수의 예상 계약"]) == 1 and list(market["연도별 거품 지수"]) == list(range(2022, 2028))
+    assert "판정" in tools.fa_market(2019) and "계약" not in tools.fa_market(2019)
+    assert "자료가 없다" in tools.fa_market(1999)["결과"]
+
+
+def test_standings_filters_by_team():
+    table = tools.standings()
+    assert table["시즌"] == 2027 and [row["구단"] for row in table["구단"]] == ["가", "나"]
+    assert [row["FA 반영 예상 순위"] for row in table["구단"]] == [1, 2]
+    assert [row["구단"] for row in tools.standings("나")["구단"]] == ["나"]
+    assert "찾지 못했다" in tools.standings("요미우리")["결과"]
+
+
+def test_scorecard_value_and_missing_compensation():
+    card = tools.model_scorecard()
+    assert card["FA 적정가"]["총액 오차(MAPE)"].endswith("%") and set(card["성적 예측(다음 시즌 WAR 평균절대오차)"]) == {"타자"}
+    assert not any("보상선수" in key or "행선지" in key for key in card)  # 가짜 리그에는 보상선수와 행선지 예측이 없다
+    assert "없다" in tools.compensation()["결과"] and "없다" in tools.destination()["결과"]
+    value = tools.player_value("선수0")
+    assert len(value["시즌별 가치"]) == 12 and value["시즌별 가치"][0]["구분"] == "타자"
+    assert "찾지 못했다" in tools.player_value("없는선수")["결과"]
+
+
+def test_destination_lists_teams_for_unsigned_players(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "DIR", tmp_path)
+    pd.DataFrame([
+        dict(fa_year=2027, player_id="갑_19900101", prev_team="한화", p_stay=0.8, order=order, team=team, prob=prob, need_rank=rank)
+        for order, (team, prob, rank) in enumerate([("키움", 0.2, 4.0), ("SSG", 0.12, 5.0)], start=1)
+    ]).to_csv(tmp_path / "destination_open.csv", index=False)
+    found = tools.destination("갑")
+    assert found["출처"] == "YAIO 행선지 예측" and found["선수"][0]["원 소속구단에 남을 확률"] == "80%"
+    assert [team["구단"] for team in found["선수"][0]["옮긴다면 갈 구단(확률순)"]] == ["키움", "SSG"]
+    assert found["선수"][0]["옮긴다면 갈 구단(확률순)"][0] == {"순위": 1, "구단": "키움", "확률": "20%", "그 포지션이 빈 순서(1이 가장 빔)": 4}
+    assert tools.destination() == found and "갑" in tools.destination("없는선수")["결과"]
+
+
+def test_scorecard_lists_rumor_classifiers_by_name(processed):
+    path = processed / "rumor_report.csv"
+    pd.DataFrame({"method": ["lora", "keyword"], "split": "5겹", "macro_f1": [0.8123, 0.7]}).to_csv(path, index=False)
+    try:
+        scores = tools.model_scorecard()["루머 신뢰 등급 분류(macro-F1, 1에 가까울수록 좋음)"]
+    finally:
+        path.unlink()  # 다른 테스트와 함께 쓰는 폴더라 치운다
+    assert list(scores)[1:] == ["키워드 규칙(기준선)", "작은 인코더(roberta-small) LoRA"] and scores["작은 인코더(roberta-small) LoRA"] == {"5겹": "0.812"}
+
+
+def test_rumor_grade_takes_one_title_per_line(tmp_path, monkeypatch):
+    from yaio import rumors
+    monkeypatch.setattr(rumors, "MODEL_DIR", tmp_path)  # 학습한 모델이 없으면 키워드 규칙으로 매긴다
+    found = tools.rumor_grade("[오피셜] 가나구단, 홍길동과 FA 계약\nFA 최대어 홍길동, 어디로 갈까")
+    assert found["출처"] == "YAIO 루머 신뢰 등급" and [row["등급"] for row in found["기사"]] == ["공식 발표", "기자 관측"]
+    assert len(tools.rumor_grade("\n\n".join(["홍길동 FA 소식"] * 12))["기사"]) == 10  # 빈 줄은 빼고 열 개까지만 본다
+
+
+def test_missing_table_tells_how_to_make_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "DIR", tmp_path)
+    with pytest.raises(FileNotFoundError, match="yaio.pipeline"):
+        tools.standings()

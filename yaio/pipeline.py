@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import compensation, destination
 from .crowd import consensus, scorecard
 from .data import RAW_DIR, load
 from .fa_price import backtest, build_features, price_unsigned, realized_value
@@ -56,7 +57,22 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
             from_record=previous[["rs", "ra"]].isna().any(axis=1).to_numpy(),  # 득실점이 없어 실제 승률을 쓴 구단
         )
         results["standings_forecast"] = forecast.rename_axis("team").reset_index().assign(season=next_season)
+    # 보상선수 예측과 행선지 예측은 전체 선수 기록(Kaggle 파일)이 있을 때만 한다
+    if (Path(data_dir) / compensation.NETSONG / compensation.BATTING_FILE).exists():
+        results.update(compensation.run(data_dir))
+        results.update(destination.run(data_dir))
     return results
+
+
+def saved_evaluations(output_dir=OUTPUT_DIR) -> dict[str, pd.DataFrame]:
+    """실험 스크립트가 따로 저장해 둔 평가 표(루머 분류기 비교, Agent 평가). 있으면 보고서에 싣는다."""
+    found = {}
+    if (Path(output_dir) / "rumor_report.csv").exists():
+        found["rumor_report"] = pd.read_csv(Path(output_dir) / "rumor_report.csv")
+    runs = [pd.read_csv(path).assign(run=path.stem.removeprefix("agent_eval_")) for path in sorted(Path(output_dir).glob("agent_eval_*.csv"))]
+    if runs:
+        found["agent_eval"] = pd.concat(runs, ignore_index=True)
+    return found
 
 
 def main():
@@ -65,7 +81,7 @@ def main():
     for name, table in results.items():
         table.to_csv(OUTPUT_DIR / f"{name}.csv", index=False, encoding="utf-8-sig")
         print(f"{name}: {len(table)}행")
-    (OUTPUT_DIR / "report.html").write_text(render(results), encoding="utf-8")
+    (OUTPUT_DIR / "report.html").write_text(render({**results, **saved_evaluations()}), encoding="utf-8")
     priced = results["fa_features"].proj_war.notna().sum()
     print(f"예측 WAR을 구한 FA 계약: {priced}건 / 전체 {len(results['fa_features'])}건")
     if len(results["fa_report"]):

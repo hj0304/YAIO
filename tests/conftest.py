@@ -54,3 +54,18 @@ def write_csv(folder, name, rows):
     """rows(dict 목록)를 템플릿 컬럼 순서로 저장한다. 없는 컬럼은 빈칸이다."""
     df = pd.DataFrame(rows, columns=COLUMNS[name])
     df.to_csv(folder / f"{name}.csv", index=False, encoding="utf-8-sig")
+
+
+@pytest.fixture(scope="session")
+def processed(tmp_path_factory):
+    """가짜 리그로 파이프라인을 돌려 저장한 결과 표 폴더. 도구와 서버 테스트가 함께 쓴다."""
+    from test_pipeline import write_league
+    from yaio import pipeline
+
+    folder = tmp_path_factory.mktemp("data")
+    (folder / "raw").mkdir()
+    (folder / "processed").mkdir()
+    write_league(folder / "raw")
+    for name, table in pipeline.run(folder / "raw").items():
+        table.to_csv(folder / "processed" / f"{name}.csv", index=False, encoding="utf-8-sig")
+    return folder / "processed"

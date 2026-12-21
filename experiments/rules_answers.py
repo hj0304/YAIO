@@ -31,8 +31,8 @@ def is_correct(answer: str, key: str) -> bool:
 
     def has(word: str) -> bool:
         word = flat(word)
-        # "300만"이 "3300만"에, "50"이 "500"에 걸리지 않게 숫자로 시작하거나 끝나는 말은 앞뒤 숫자를 막는다
-        pattern = (r"(?<![\d.])" if word[0].isdigit() else "") + re.escape(word) + (r"(?!\d)" if word[-1].isdigit() else "")
+        # "300만"이 "3300만"에, "50"이 "500"에, "3"이 "3.5"에 걸리지 않게 숫자로 시작하거나 끝나는 말은 앞뒤 숫자를 막는다
+        pattern = (r"(?<![\d.])" if word[0].isdigit() else "") + re.escape(word) + (r"(?!\.?\d)" if word[-1].isdigit() else "")
         return re.search(pattern, text) is not None
 
     return all(any(has(word) for word in group.split("|")) for group in key.split("&"))
