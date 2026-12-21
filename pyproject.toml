@@ -8,6 +8,7 @@ dependencies = ["numpy", "pandas"]
 [project.optional-dependencies]
 dev = ["pytest"]
 experiments = ["scikit-learn"]
+rules = ["pypdfium2", "sentence-transformers>=6.0", "kiwipiepy"]
 
 [build-system]
 requires = ["setuptools>=68"]
