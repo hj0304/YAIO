@@ -1,0 +1,12 @@
+# 이미지에 넣지 않는 것. 원본 기록, 계산 결과, API 키는 실행할 때 붙인다
+.git
+.venv
+.env
+.claude
+data
+docs
+tests
+experiments
+**/__pycache__
+*.egg-info
+.pytest_cache
