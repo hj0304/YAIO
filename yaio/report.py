@@ -342,14 +342,48 @@ def _rank_table(forecast: pd.DataFrame) -> str:
             f'<tbody>{"".join(rows)}</tbody></table></div>')
 
 
+def _compensation(results: dict[str, pd.DataFrame]) -> str:
+    """보상선수 예측. 아직 고르지 않은 이적의 후보 확률, 최근 지명의 사후 확인, 교차 검증 적중률."""
+    open_, backtest, report = results["compensation_open"], results["compensation_backtest"], results["compensation_report"]
+    parts = ['<section id="compensation"><h2>보상선수 예측</h2>',
+             '<p class="note">A·B 등급이나 두 번째 FA가 구단을 옮기면 원 소속구단은 영입 구단의 보호선수(20명 또는 25명) 밖에서 한 명을 데려갈 수 있다. '
+             '영입 구단에서 직전 시즌 1군에 나온 선수마다 뽑힐 확률을 조건부 로짓으로 매긴다. 특성은 다음 시즌 예측 WAR, 나이, 투수 여부, 상위 지명 여부, 직전 시즌 경기 수다. '
+             '1군 기록이 없는 유망주와 군 보류 선수는 후보에 없고, 보호 명단은 공개되지 않아 모델이 모른다.</p>']
+    for (player, team), group in open_.groupby(["player_id", "new_team"], sort=False):
+        prev = group.prev_team.iloc[0]
+        parts.append(f"<h3>{escape(player.split('_')[0])} 이적: {escape(prev)}가 {escape(team)}에서 데려갈 후보 "
+                     f"(보호 {int(group.protected.iloc[0])}명)</h3>")
+        parts.append(_table({
+            "순위": group.order, "선수": _name(group.candidate), "나이": _fixed(group.age, 0),
+            "구분": np.where(group.pitcher > 0, "투수", "야수"), "예측 WAR": _fixed(group.proj_war, 2), "뽑힐 확률": _percent(group.prob),
+        }))
+    if len(backtest):
+        latest = backtest[backtest.fa_year == backtest.fa_year.max()]
+        parts.append(f'<h3>{latest.fa_year.iloc[0]} 시장 지명 확인</h3><p class="note">이 시장을 빼고 학습한 모델이 실제 지명 선수를 후보 가운데 몇 번째로 꼽았는지다.</p>')
+        parts.append(_table({
+            "FA": _name(latest.player_id), "영입 구단": latest.from_team, "지명 선수": latest.pick,
+            "모델 순위": latest.model_rank.map("{:.0f}".format) + " / " + latest.candidates.astype(str), "모델 확률": _percent(latest.model_prob),
+        }))
+    parts.append(f'<h3>교차 검증</h3><p class="note">시장 하나를 빼고 학습해 그 시장의 지명 {len(backtest)}건을 예측했다. '
+                 '기준선은 예측 WAR 순위가 보호선수 수 바로 뒤인 선수부터 뽑는다는 규칙이다.</p>')
+    parts.append(_table({
+        "방법": report.method, "1순위 적중": _percent(report.top1), "상위 5명 적중": _percent(report.top5),
+        "상위 10명 적중": _percent(report.top10), "평균 순위": _fixed(report.mean_rank, 1),
+    }))
+    parts.append("</section>")
+    return "\n".join(parts)
+
+
 def render(results: dict[str, pd.DataFrame]) -> str:
     """pipeline.run()의 결과를 HTML 문서로 만든다."""
     features, verdicts, unsigned = results["fa_features"], results["fa_verdicts"], results["fa_unsigned"]
     fa, projection, standings = results["fa_report"], results["projection_report"], results["standings_report"]
     years = sorted(features.fa_year.unique(), reverse=True)
     links = [f'<a href="#market-{year}">{year} 시장</a>' for year in years]
-    links += ['<a href="#bubble">시장 거품 지수</a>', '<a href="#standings">순위 예측</a>',
-              '<a href="#scorecard">모델 성적표</a>', '<a href="#sources">데이터 출처</a>']
+    links += ['<a href="#bubble">시장 거품 지수</a>', '<a href="#standings">순위 예측</a>']
+    if "compensation_report" in results:
+        links.append('<a href="#compensation">보상선수 예측</a>')
+    links += ['<a href="#scorecard">모델 성적표</a>', '<a href="#sources">데이터 출처</a>']
     parts = [f"<nav>{''.join(links)}</nav>"]
     parts += [_market(year, features, verdicts, unsigned, results["fa_crowd"], fa) for year in years]
 
@@ -381,6 +415,9 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         parts.append('<h3>순위 분포</h3><p class="note">시즌을 1만 번 돌렸을 때 각 순위로 마친 비율이다. FA 이동을 반영하기 전의 값이고, 0.5%보다 작은 칸은 비웠다.</p>')
         parts.append(_rank_table(forecast))
     parts.append("</section>")
+
+    if "compensation_report" in results:
+        parts.append(_compensation(results))
 
     parts.append('<section id="scorecard"><h2>모델 성적표</h2>')
     parts.append('<h3>FA 적정가</h3><p class="note">총액 오차(MAPE)를 "예측 WAR × 고정 단가" 기준선과 비교한다. 두 구간 적중률의 목표는 각각 80%와 50%다. 구간은 앞선 시장들을 예측했을 때 실제로 난 오차로 잡는다. 시장 예상가는 적정가 모델에 최근 다섯 시즌의 실적을 더한 것이다. 적정가와 시장 예상가는 계약 연수를 알고 매긴 값이고, 계약 전 예상 총액은 연수까지 예측한 값이다.</p>')

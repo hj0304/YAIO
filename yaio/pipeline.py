@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import compensation
 from .crowd import consensus, scorecard
 from .data import RAW_DIR, load
 from .fa_price import backtest, build_features, price_unsigned, realized_value
@@ -56,6 +57,9 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
             from_record=previous[["rs", "ra"]].isna().any(axis=1).to_numpy(),  # 득실점이 없어 실제 승률을 쓴 구단
         )
         results["standings_forecast"] = forecast.rename_axis("team").reset_index().assign(season=next_season)
+    # 보상선수 예측은 전체 선수 기록(Kaggle 파일)이 있을 때만 한다
+    if (Path(data_dir) / compensation.NETSONG / compensation.BATTING_FILE).exists():
+        results.update(compensation.run(data_dir))
     return results
 
 

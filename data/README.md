@@ -20,6 +20,7 @@
 | `fa_contracts.csv` | 계약 기사와 보도자료. 줄마다 `source_url`에 적는다 |
 | `batting_seasons.csv`, `pitching_seasons.csv` | 위키백과 선수 문서의 통산 기록 표. 빈칸과 빠진 시즌은 선수별 시즌 기록 파일(1982~2025)로 채웠다. 2027 시장 선수의 2026 시즌은 KBO 기록실 화면을 보고 옮겨 적었다 |
 | `team_seasons.csv`의 경기, 승, 패, 무 | 위키백과 시즌 문서의 순위표 |
+| 보상선수 예측의 구단별 선수 명단과 시즌 기록 | Kaggle의 KBO Player Stats 1982–2026(netsong, CC BY-NC-SA 4.0). `data/raw/kaggle_netsong/`에 둔다 |
 | `team_seasons.csv`의 타격, 투구 합계 (2008~2020) | Kaggle의 KBO 구단 타격·투구 데이터셋(mattop, 1982~2021, CC0) |
 | `team_seasons.csv`의 타격, 투구 합계 (2021~2023) | 선수별 시즌 기록을 구단별로 더한 값. Kaggle의 KBO Player Stats 1982–2026(netsong, CC BY-NC-SA 4.0)과 선수별 시즌 기록 파일(1982~2025)을 함께 썼다 |
 | `team_seasons.csv`의 타격, 투구 합계 (2024~2026) | KBO 기록실의 팀 기록 화면을 보고 옮겨 적었다 |
@@ -172,6 +173,19 @@ FA 승인 선수 한 명의 한 번의 FA가 한 줄이다. 계약하지 못한 
 | `ip` | 팀 투구 이닝 |
 | `p_h`, `p_hr`, `p_bb`, `p_hbp`, `p_so` | 팀 피안타, 피홈런, 허용 볼넷, 허용 사구, 탈삼진 |
 | `er` | 팀 자책점 |
+
+### roster_moves.csv (없어도 된다)
+
+시즌이 끝난 뒤 구단을 떠나 보상선수로 뽑힐 수 없게 된 선수가 한 줄이다. 보상선수 예측(`yaio/compensation.py`)이 그 시장에서 그 구단의 후보에서 뺀다. 시즌 뒤 트레이드, 상무·군 입대, 방출처럼 기록만으로는 알 수 없는 이동을 적는다.
+
+| 컬럼 | 뜻 |
+| --- | --- |
+| `fa_year` | FA 시장 연도 |
+| `player_id` | `이름_생년월일`. `players.csv`에 없는 선수여도 된다 |
+| `team` | 떠난 구단 |
+| `reason` | 사유와 날짜 |
+
+보상선수는 `fa_contracts.csv`의 `note`에 `보상선수 이름`으로 적는다. 같은 구단에 동명이인이 있으면 `보상선수 허준혁(1990년생)`처럼 출생연도를 붙인다. 보상 방식이 정해지기 전이면 `보상선수`와 `보상금`을 적지 않는다. 그래야 예측 대상으로 잡힌다.
 
 ### crowd_predictions.csv (없어도 된다)
 
