@@ -86,7 +86,7 @@ figure svg { width: 100%; height: auto; }
 <br>50% 구간 안이면 적정, 80% 구간 안이면 다소 비쌈·다소 쌈, 그 밖이면 오버페이·염가다. 적정가 15억 미만 계약은 오차가 커서 구간을 따로 잡는다.
 <br>점은 실제 총액이다. 가로축은 실제 총액 ÷ 적정 총액의 로그 눈금이고, 1/4배보다 작거나 4배보다 큰 값은 끝에 붙여 그린다.
 </p>
-<nav><a href="#market-2027">2027 시장</a><a href="#market-2026">2026 시장</a><a href="#market-2025">2025 시장</a><a href="#market-2024">2024 시장</a><a href="#market-2023">2023 시장</a><a href="#market-2022">2022 시장</a><a href="#market-2021">2021 시장</a><a href="#market-2020">2020 시장</a><a href="#market-2019">2019 시장</a><a href="#market-2018">2018 시장</a><a href="#market-2017">2017 시장</a><a href="#market-2016">2016 시장</a><a href="#market-2015">2015 시장</a><a href="#market-2014">2014 시장</a><a href="#market-2013">2013 시장</a><a href="#market-2012">2012 시장</a><a href="#market-2011">2011 시장</a><a href="#bubble">시장 거품 지수</a><a href="#standings">순위 예측</a><a href="#compensation">보상선수 예측</a><a href="#destination">행선지 예측</a><a href="#rumors">루머 등급 분류</a><a href="#agent">Agent 평가</a><a href="#scorecard">모델 성적표</a><a href="#sources">데이터 출처</a></nav>
+<nav><a href="#market-2027">2027 시장</a><a href="#market-2026">2026 시장</a><a href="#market-2025">2025 시장</a><a href="#market-2024">2024 시장</a><a href="#market-2023">2023 시장</a><a href="#market-2022">2022 시장</a><a href="#market-2021">2021 시장</a><a href="#market-2020">2020 시장</a><a href="#market-2019">2019 시장</a><a href="#market-2018">2018 시장</a><a href="#market-2017">2017 시장</a><a href="#market-2016">2016 시장</a><a href="#market-2015">2015 시장</a><a href="#market-2014">2014 시장</a><a href="#market-2013">2013 시장</a><a href="#market-2012">2012 시장</a><a href="#market-2011">2011 시장</a><a href="#bubble">시장 거품 지수</a><a href="#standings">순위 예측</a><a href="#compensation">보상선수 예측</a><a href="#destination">행선지 예측</a><a href="#rumors">루머 등급 분류</a><a href="#tracker">루머 트래커</a><a href="#agent">Agent 평가</a><a href="#scorecard">모델 성적표</a><a href="#sources">데이터 출처</a></nav>
 <section id="market-2027"><h2>2027 FA 시장</h2><div class="wrap"><table class="dataframe">
   <thead>
     <tr style="text-align: right;">
@@ -5987,7 +5987,7 @@ figure svg { width: 100%; height: auto; }
 </table></div>
 </section>
 <section id="destination"><h2>행선지 예측</h2>
-<p class="note">FA 한 명이 구단 하나를 고른다고 보고 구단마다 확률을 매긴다(조건부 로짓). 원 소속구단인지, 선수의 나이와 예측 WAR, 그 구단의 같은 포지션 주전 전력, 직전 시즌 승률을 쓴다. 구단 예산과 선수 본인의 뜻은 모델이 모른다. 과거 이적에서 실제 행선지가 상위 3구단에 든 비율이 절반쯤이라, 후보를 좁히는 참고로만 본다.</p>
+<p class="note">FA 한 명이 구단 하나를 고른다고 보고 구단마다 확률을 매긴다(조건부 로짓). 원 소속구단인지, 선수의 나이와 예측 WAR, 그 구단의 같은 포지션 주전 전력, 직전 시즌 승률, 경쟁균형세 상한까지 남은 여유를 쓴다. 선수 본인의 뜻은 모델이 모른다. 과거 이적에서 실제 행선지가 상위 3구단에 든 비율이 절반쯤이라, 후보를 좁히는 참고로만 본다.</p>
 <h3>2027 시장 미계약 선수</h3>
 <p class="note">이적 후보 구단의 확률은 구단을 옮긴다고 할 때의 값이다.</p>
 <div class="wrap"><table class="dataframe">
@@ -6003,44 +6003,44 @@ figure svg { width: 100%; height: auto; }
     <tr>
       <td>김민혁</td>
       <td>KT</td>
-      <td>60%</td>
-      <td>키움 16%, 한화 14%, SSG 13%</td>
+      <td>58%</td>
+      <td>한화 22%, SSG 16%, LG 13%</td>
     </tr>
     <tr>
       <td>김민수</td>
       <td>KT</td>
-      <td>69%</td>
-      <td>키움 18%, 한화 14%, NC 13%</td>
+      <td>68%</td>
+      <td>한화 22%, SSG 16%, LG 13%</td>
     </tr>
     <tr>
       <td>한승혁</td>
       <td>KT</td>
-      <td>68%</td>
-      <td>키움 18%, 한화 14%, NC 13%</td>
+      <td>67%</td>
+      <td>한화 22%, SSG 16%, LG 13%</td>
     </tr>
     <tr>
       <td>오윤석</td>
       <td>KT</td>
-      <td>70%</td>
-      <td>키움 18%, SSG 13%, 두산 11%</td>
+      <td>69%</td>
+      <td>한화 18%, SSG 16%, LG 14%</td>
     </tr>
     <tr>
       <td>박치국</td>
       <td>두산</td>
-      <td>60%</td>
-      <td>키움 18%, 한화 14%, NC 14%</td>
+      <td>62%</td>
+      <td>한화 23%, SSG 17%, LG 14%</td>
     </tr>
     <tr>
       <td>권희동</td>
       <td>NC</td>
-      <td>77%</td>
-      <td>키움 17%, 한화 14%, SSG 13%</td>
+      <td>62%</td>
+      <td>한화 22%, SSG 16%, LG 13%</td>
     </tr>
     <tr>
       <td>최재훈</td>
       <td>한화</td>
-      <td>80%</td>
-      <td>키움 18%, SSG 12%, 두산 12%</td>
+      <td>87%</td>
+      <td>LG 18%, SSG 16%, 두산 14%</td>
     </tr>
   </tbody>
 </table></div>
@@ -6059,37 +6059,37 @@ figure svg { width: 100%; height: auto; }
     <tr>
       <td>구자욱</td>
       <td>삼성 → SSG</td>
-      <td>38%</td>
-      <td>3 / 9</td>
-      <td>12%</td>
+      <td>49%</td>
+      <td>2 / 9</td>
+      <td>16%</td>
     </tr>
     <tr>
       <td>배정대</td>
       <td>KT → 두산</td>
-      <td>64%</td>
-      <td>6 / 9</td>
+      <td>62%</td>
+      <td>4 / 9</td>
       <td>11%</td>
     </tr>
     <tr>
       <td>홍창기</td>
       <td>LG → KIA</td>
-      <td>62%</td>
-      <td>7 / 9</td>
-      <td>9%</td>
+      <td>75%</td>
+      <td>6 / 9</td>
+      <td>7%</td>
     </tr>
     <tr>
       <td>박동원</td>
       <td>LG → 두산</td>
-      <td>69%</td>
-      <td>6 / 9</td>
-      <td>11%</td>
+      <td>81%</td>
+      <td>4 / 9</td>
+      <td>13%</td>
     </tr>
     <tr>
       <td>김호령</td>
       <td>KIA → 키움</td>
-      <td>71%</td>
-      <td>1 / 9</td>
-      <td>16%</td>
+      <td>65%</td>
+      <td>9 / 9</td>
+      <td>3%</td>
     </tr>
   </tbody>
 </table></div>
@@ -6107,10 +6107,10 @@ figure svg { width: 100%; height: auto; }
   <tbody>
     <tr>
       <td>모델</td>
-      <td>0.212</td>
-      <td>20%</td>
-      <td>49%</td>
-      <td>3.9</td>
+      <td>0.213</td>
+      <td>25%</td>
+      <td>57%</td>
+      <td>3.6</td>
     </tr>
     <tr>
       <td>기준선</td>
@@ -6187,6 +6187,143 @@ figure svg { width: 100%; height: auto; }
   </tbody>
 </table></div>
 </section>
+<section id="tracker"><h2>루머 트래커</h2>
+<p class="note">모아 둔 기사 제목에 신뢰 등급을 매기고, 제목에 선수와 함께 나온 구단을 찾아 구단별 루머 점수를 낸다. 점수는 기사마다 등급 가중치(당사자발 1, 기자 관측 0.5, 단순 언급 0)에 최신성(14일마다 절반)을 곱해 더한 값이다. 미계약 선수의 이름이 나온 공식 발표는 FA 공시나 다른 선수의 계약이라 세지 않는다. 계약 가능성 지수는 팀 핏(행선지 예측의 구단별 확률)을 당사자발 기사 2건만큼 믿고 루머 점수와 합친 것이다. 기사가 없으면 지수는 팀 핏과 같다. 제목만 보므로 함께 나왔다고 협상 중이라는 뜻은 아니다. 기사 제목과 본문은 싣지 않는다.</p>
+<h3>2027 시장 미계약 선수 (2026-12-22 기준)</h3>
+<div class="wrap"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>선수</th>
+      <th>원 소속</th>
+      <th>공식 발표 기사</th>
+      <th>당사자발 구체 보도 기사</th>
+      <th>기자 관측 기사</th>
+      <th>단순 언급 기사</th>
+      <th>지수가 높은 구단</th>
+      <th>팀 핏만 보면</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>최재훈</td>
+      <td>한화</td>
+      <td>3</td>
+      <td>2</td>
+      <td>3</td>
+      <td>1</td>
+      <td>한화 92%, LG 1%, SSG 1%</td>
+      <td>한화 87%</td>
+    </tr>
+    <tr>
+      <td>박치국</td>
+      <td>두산</td>
+      <td>1</td>
+      <td>2</td>
+      <td>0</td>
+      <td>1</td>
+      <td>두산 71%, 한화 7%, SSG 5%</td>
+      <td>두산 62%</td>
+    </tr>
+    <tr>
+      <td>오윤석</td>
+      <td>KT</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>KT 69%, 한화 6%, SSG 5%</td>
+      <td>KT 69%</td>
+    </tr>
+    <tr>
+      <td>김민수</td>
+      <td>KT</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>KT 68%, 한화 7%, SSG 5%</td>
+      <td>KT 68%</td>
+    </tr>
+    <tr>
+      <td>한승혁</td>
+      <td>KT</td>
+      <td>0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>KT 67%, 한화 7%, SSG 5%</td>
+      <td>KT 67%</td>
+    </tr>
+    <tr>
+      <td>권희동</td>
+      <td>NC</td>
+      <td>0</td>
+      <td>0</td>
+      <td>3</td>
+      <td>1</td>
+      <td>NC 67%, 한화 7%, SSG 5%</td>
+      <td>NC 62%</td>
+    </tr>
+    <tr>
+      <td>김민혁</td>
+      <td>KT</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0</td>
+      <td>0</td>
+      <td>KT 58%, 한화 9%, SSG 7%</td>
+      <td>KT 58%</td>
+    </tr>
+  </tbody>
+</table></div>
+<h3>과거 기사로 본 적중률</h3><p class="note">라벨을 붙인 과거 기사 가운데 날짜를 정할 수 있고 계약 전에 나온 것만 써서, 계약 전날 기준으로 지수가 가장 높은 구단이 실제 계약한 구단인지 본 것이다. 계약 전 기사가 달린 선수가 26명뿐이라 한두 명 차이는 우연일 수 있다. 로그 가능도는 실제 구단에 준 확률의 로그 평균이고 클수록 좋다.</p>
+<div class="wrap"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>대상</th>
+      <th>선수</th>
+      <th>옮긴 선수</th>
+      <th>원 소속 잔류(기준선)</th>
+      <th>팀 핏만</th>
+      <th>지수</th>
+      <th>로그 가능도(팀 핏)</th>
+      <th>로그 가능도(지수)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>기사가 달린 선수 전체</td>
+      <td>26</td>
+      <td>13</td>
+      <td>50%</td>
+      <td>50%</td>
+      <td>54%</td>
+      <td>-1.79</td>
+      <td>-1.63</td>
+    </tr>
+    <tr>
+      <td>그 가운데 구단이 함께 나온 기사가 있는 선수</td>
+      <td>11</td>
+      <td>5</td>
+      <td>55%</td>
+      <td>55%</td>
+      <td>64%</td>
+      <td>-1.61</td>
+      <td>-1.22</td>
+    </tr>
+    <tr>
+      <td>그 가운데 팀을 옮긴 선수</td>
+      <td>13</td>
+      <td>13</td>
+      <td>0%</td>
+      <td>0%</td>
+      <td>8%</td>
+      <td>-3.18</td>
+      <td>-2.89</td>
+    </tr>
+  </tbody>
+</table></div>
+</section>
 <section id="agent"><h2>질의응답 Agent 평가</h2>
 <p class="note">직접 만든 질문에 Agent가 답하게 하고 정답 수를 센다. Agent는 이 페이지의 계산 결과와 KBO 규정 조문을 도구로 불러 답하고, 기준선은 같은 모델에게 도구 없이 묻는 것이다. 지어낸 숫자는 답에 나온 숫자 가운데 질문에도 도구 결과에도 없는 것이다. 정답은 정답 낱말이 답에 들어 있는지로 채점해 어림값이고, 도구 결과에 있는 숫자를 엉뚱한 자리에 쓴 답은 지어낸 숫자로 잡히지 않는다.</p>
 <div class="wrap"><table class="dataframe">
@@ -6205,19 +6342,19 @@ figure svg { width: 100%; height: auto; }
     <tr>
       <td>qwen3.5_4b</td>
       <td>있음</td>
-      <td>54</td>
-      <td>43</td>
+      <td>57</td>
+      <td>45</td>
       <td>0</td>
-      <td>44 / 50</td>
-      <td>30.9</td>
+      <td>46 / 53</td>
+      <td>31.3</td>
     </tr>
     <tr>
       <td>qwen3.5_4b</td>
       <td>없음(기준선)</td>
-      <td>54</td>
+      <td>57</td>
       <td>6</td>
-      <td>34</td>
-      <td>0 / 50</td>
+      <td>36</td>
+      <td>0 / 53</td>
       <td>8.4</td>
     </tr>
   </tbody>
