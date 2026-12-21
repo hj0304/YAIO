@@ -380,7 +380,7 @@ def _destination(results: dict[str, pd.DataFrame]) -> str:
     open_, backtest, report = results["destination_open"], results["destination_backtest"], results["destination_report"]
     parts = ['<section id="destination"><h2>행선지 예측</h2>',
              '<p class="note">FA 한 명이 구단 하나를 고른다고 보고 구단마다 확률을 매긴다(조건부 로짓). 원 소속구단인지, 선수의 나이와 예측 WAR, '
-             '그 구단의 같은 포지션 주전 전력, 직전 시즌 승률을 쓴다. 구단 예산과 선수 본인의 뜻은 모델이 모른다. '
+             '그 구단의 같은 포지션 주전 전력, 직전 시즌 승률, 경쟁균형세 상한까지 남은 여유를 쓴다. 선수 본인의 뜻은 모델이 모른다. '
              '과거 이적에서 실제 행선지가 상위 3구단에 든 비율이 절반쯤이라, 후보를 좁히는 참고로만 본다.</p>']
     if len(open_):
         first = open_[open_.order == 1].set_index("player_id")

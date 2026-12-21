@@ -226,9 +226,11 @@ def destination(player: str | None = None) -> dict:
     players = [{
         "선수": _name(key[1]), "FA 시장": int(key[0]), "원 소속구단": key[2], "원 소속구단에 남을 확률": _pct(group.p_stay.iloc[0]),
         "옮긴다면 갈 구단(확률순)": [{"순위": int(row.order), "구단": row.team, "확률": _pct(row.prob),
-                             "그 포지션이 빈 순서(1이 가장 빔)": int(row.need_rank)} for row in group.itertuples()],
+                             "그 포지션이 빈 순서(1이 가장 빔)": int(row.need_rank),
+                             **({"경쟁균형세 상한까지 여유(직전 시즌 연봉 기준)": _won(row.room)} if pd.notna(row.room) else {})}
+                            for row in group.itertuples()],
     } for key, group in rows.groupby(["fa_year", "player_id", "prev_team"], sort=False)]
-    return {"출처": "YAIO 행선지 예측", "선수": players, "설명": "옮긴다면 갈 구단의 확률은 구단을 옮긴다고 할 때의 값이다. 구단 예산과 선수 본인의 뜻은 모델이 모른다. "
+    return {"출처": "YAIO 행선지 예측", "선수": players, "설명": "옮긴다면 갈 구단의 확률은 구단을 옮긴다고 할 때의 값이다. 선수 본인의 뜻은 모델이 모른다. "
             "과거 이적에서 실제 행선지가 상위 3구단에 든 비율은 모델 성적표(model_scorecard)에 있다."}
 
 

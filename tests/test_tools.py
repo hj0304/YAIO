@@ -63,13 +63,14 @@ def test_scorecard_value_and_missing_compensation():
 def test_destination_lists_teams_for_unsigned_players(tmp_path, monkeypatch):
     monkeypatch.setattr(tools, "DIR", tmp_path)
     pd.DataFrame([
-        dict(fa_year=2027, player_id="갑_19900101", prev_team="한화", p_stay=0.8, order=order, team=team, prob=prob, need_rank=rank)
-        for order, (team, prob, rank) in enumerate([("키움", 0.2, 4.0), ("SSG", 0.12, 5.0)], start=1)
+        dict(fa_year=2027, player_id="갑_19900101", prev_team="한화", p_stay=0.8, order=order, team=team, prob=prob, need_rank=rank, room=room)
+        for order, (team, prob, rank, room) in enumerate([("키움", 0.2, 4.0, None), ("SSG", 0.12, 5.0, 27.49)], start=1)
     ]).to_csv(tmp_path / "destination_open.csv", index=False)
     found = tools.destination("갑")
     assert found["출처"] == "YAIO 행선지 예측" and found["선수"][0]["원 소속구단에 남을 확률"] == "80%"
     assert [team["구단"] for team in found["선수"][0]["옮긴다면 갈 구단(확률순)"]] == ["키움", "SSG"]
     assert found["선수"][0]["옮긴다면 갈 구단(확률순)"][0] == {"순위": 1, "구단": "키움", "확률": "20%", "그 포지션이 빈 순서(1이 가장 빔)": 4}
+    assert found["선수"][0]["옮긴다면 갈 구단(확률순)"][1]["경쟁균형세 상한까지 여유(직전 시즌 연봉 기준)"] == "27.5억"  # 자료가 없는 구단에는 이 칸이 없다
     assert tools.destination() == found and "갑" in tools.destination("없는선수")["결과"]
 
 
