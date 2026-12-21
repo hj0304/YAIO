@@ -3,7 +3,7 @@
     uvicorn yaio.server:app            # http://localhost:8000
     YAIO_LOCAL=1 uvicorn yaio.server:app   # Gemini 대신 노트북의 Ollama 모델로 답한다
 
-- GET  /             화면(질문하기, FA 시장, 순위 예측, 행선지, 보상선수, 루머 등급, 모델 성적표)
+- GET  /             화면(질문하기, FA 시장, 순위 예측, 행선지, 보상선수, 루머 트래커, 루머 등급, 모델 성적표)
 - GET  /report       한 장짜리 보고서(data/processed/report.html)
 - POST /api/ask      {"question": "..."} → Agent의 답, 부른 도구와 결과, 도구 결과에 없는 숫자
 - GET  /api/{도구}   yaio/tools.py의 함수를 그대로 부른다. 예: /api/fa_contract?player=양의지&year=2027

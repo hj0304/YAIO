@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import compensation, destination
+from . import compensation, destination, tracker
 from .crowd import consensus, scorecard
 from .data import RAW_DIR, load
 from .fa_price import backtest, build_features, price_unsigned, realized_value
@@ -61,14 +61,16 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
     if (Path(data_dir) / compensation.NETSONG / compensation.BATTING_FILE).exists():
         results.update(compensation.run(data_dir))
         results.update(destination.run(data_dir))
+        results.update(tracker.run(results["destination_fit"], data_dir))
     return results
 
 
 def saved_evaluations(output_dir=OUTPUT_DIR) -> dict[str, pd.DataFrame]:
     """실험 스크립트가 따로 저장해 둔 평가 표(루머 분류기 비교, Agent 평가). 있으면 보고서에 싣는다."""
     found = {}
-    if (Path(output_dir) / "rumor_report.csv").exists():
-        found["rumor_report"] = pd.read_csv(Path(output_dir) / "rumor_report.csv")
+    for name in ("rumor_report", "rumor_index_report"):
+        if (Path(output_dir) / f"{name}.csv").exists():
+            found[name] = pd.read_csv(Path(output_dir) / f"{name}.csv")
     runs = [pd.read_csv(path).assign(run=path.stem.removeprefix("agent_eval_")) for path in sorted(Path(output_dir).glob("agent_eval_*.csv"))]
     if runs:
         found["agent_eval"] = pd.concat(runs, ignore_index=True)

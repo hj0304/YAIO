@@ -57,6 +57,18 @@ def test_build_makes_one_row_per_team_and_leaves_out_free_agents(league):
     assert mine.need_rank.to_dict() == {"KT": 2, "LG": 1, "두산": 3} and mine.need["LG"] < mine.need["KT"] < mine.need["두산"]
     assert mine.win_pct["LG"] < mine.win_pct["KT"] < mine.win_pct["두산"] and not mine.expansion.any()
     assert abs(mine.need.mean()) < 1e-9 and not pools[pools.event == 1].chosen.any()
+    assert mine.room.isna().all() and not mine.cap_room.any()  # 연봉 자료가 없으면 여유는 빈칸, 특성은 0이다
+
+
+def test_build_turns_payroll_into_cap_room(league):
+    payroll = pd.DataFrame([dict(season=2026, team=team, top40_total=total) for team, total in zip(TEAMS, (131.1709, 101.1709, 51.1709))])
+    mine = d.build(*league, payroll)[1].query("event == 0").set_index("team")
+    assert mine.room.round(4).to_dict() == {"KT": 100, "LG": 50, "두산": 20}  # 2027 상한액 151.1709억에서 뺀 값
+    assert mine.cap_room["두산"] < mine.cap_room["LG"] < mine.cap_room["KT"] and abs(mine.cap_room.mean()) < 1e-9
+
+
+def test_read_payroll_is_empty_without_the_file(tmp_path):
+    assert d.read_payroll(tmp_path).empty and d.read_payroll(tmp_path).columns.tolist() == ["season", "team", "top40_total"]
 
 
 def synthetic(markets=8, per_market=12, teams=6, seed=0):
@@ -72,7 +84,7 @@ def synthetic(markets=8, per_market=12, teams=6, seed=0):
         fa_rows.append(dict(event=event, fa_year=2015 + event // per_market, player_id=f"선수{event}_19900101", prev_team="팀0",
                             new_team=f"팀{pick}", signed=True, moved=pick != 0, group="C", age=age, proj_war=1.0))
         pool_rows += [dict(event=event, team=f"팀{i}", chosen=i == pick, home=float(i == 0), home_age=age * (i == 0), home_war=float(i == 0),
-                           need=need[i], win_pct=rng.normal(), expansion=0.0, need_rank=1.0) for i in range(teams)]
+                           need=need[i], win_pct=rng.normal(), expansion=0.0, cap_room=0.0, need_rank=1.0, room=np.nan) for i in range(teams)]
     return pd.DataFrame(fa_rows).set_index("event"), pd.DataFrame(pool_rows)
 
 
@@ -96,6 +108,9 @@ def test_predict_open_shows_only_the_latest_market():
     assert open_.player_id.unique().tolist() == ["선수95_19900101"] and open_.order.tolist() == [1, 2, 3]
     assert open_.prob.is_monotonic_decreasing and open_.prob.sum() < 1 and "팀0" not in set(open_.team)
     assert 0 < open_.p_stay.iloc[0] < 1 and d.predict_open(table[table.signed], pools).empty
+    fit = d.fit_open(table, pools)  # 원 소속구단을 포함한 모든 구단의 확률
+    assert fit.player_id.unique().tolist() == ["선수95_19900101"] and len(fit) == 6 and fit.prob.sum() == pytest.approx(1)
+    assert fit.prob[fit.team == "팀0"].iloc[0] == pytest.approx(open_.p_stay.iloc[0]) and d.fit_open(table[table.signed], pools).empty
 
 
 def test_fit_stays_finite_when_one_feature_decides_everything():

@@ -11,7 +11,8 @@ import numpy as np
 import pandas as pd
 
 from .crowd import MIN_VOTES
-from .rumors import METHODS
+from .rumors import LABELS, METHODS, NAMES
+from .tracker import PRIOR
 
 _PAGE = """<!doctype html>
 <html lang="ko">
@@ -380,7 +381,7 @@ def _destination(results: dict[str, pd.DataFrame]) -> str:
     open_, backtest, report = results["destination_open"], results["destination_backtest"], results["destination_report"]
     parts = ['<section id="destination"><h2>행선지 예측</h2>',
              '<p class="note">FA 한 명이 구단 하나를 고른다고 보고 구단마다 확률을 매긴다(조건부 로짓). 원 소속구단인지, 선수의 나이와 예측 WAR, '
-             '그 구단의 같은 포지션 주전 전력, 직전 시즌 승률을 쓴다. 구단 예산과 선수 본인의 뜻은 모델이 모른다. '
+             '그 구단의 같은 포지션 주전 전력, 직전 시즌 승률, 경쟁균형세 상한까지 남은 여유를 쓴다. 선수 본인의 뜻은 모델이 모른다. '
              '과거 이적에서 실제 행선지가 상위 3구단에 든 비율이 절반쯤이라, 후보를 좁히는 참고로만 본다.</p>']
     if len(open_):
         first = open_[open_.order == 1].set_index("player_id")
@@ -429,6 +430,42 @@ def _rumors(report: pd.DataFrame) -> str:
     ])
 
 
+def _tracker(results: dict[str, pd.DataFrame]) -> str:
+    """루머 트래커. 미계약 FA마다 모은 기사 수와 구단별 계약 가능성 지수, 과거 기사로 본 적중률. 기사 제목은 싣지 않는다."""
+    parts = ['<section id="tracker"><h2>루머 트래커</h2>',
+             '<p class="note">모아 둔 기사 제목에 신뢰 등급을 매기고, 제목에 선수와 함께 나온 구단을 찾아 구단별 루머 점수를 낸다. '
+             '점수는 기사마다 등급 가중치(당사자발 1, 기자 관측 0.5, 단순 언급 0)에 최신성(14일마다 절반)을 곱해 더한 값이다. '
+             '미계약 선수의 이름이 나온 공식 발표는 FA 공시나 다른 선수의 계약이라 세지 않는다. '
+             f'계약 가능성 지수는 팀 핏(행선지 예측의 구단별 확률)을 당사자발 기사 {PRIOR:g}건만큼 믿고 루머 점수와 합친 것이다. '
+             '기사가 없으면 지수는 팀 핏과 같다. 제목만 보므로 함께 나왔다고 협상 중이라는 뜻은 아니다. 기사 제목과 본문은 싣지 않는다.</p>']
+    if "rumor_tracker" in results:
+        board, articles = results["rumor_tracker"], results["rumor_articles"]
+        counts = articles.groupby(["player", "label"]).size().unstack(fill_value=0).reindex(columns=LABELS, fill_value=0)
+        top = board.sort_values("index", ascending=False).groupby("player_id", sort=False)
+        teams = top.head(3).assign(text=lambda rows: rows.team + " " + _percent(rows["index"])).groupby("player_id", sort=False).text.agg(", ".join)
+        first = top.head(1).set_index("player_id")
+        fit = board.loc[board.groupby("player_id").fit.idxmax()].set_index("player_id").reindex(first.index)
+        by_name = counts.reindex(_name(first.index.to_series()), fill_value=0)
+        parts.append(f'<h3>{int(board.fa_year.iloc[0])} 시장 미계약 선수 ({board.as_of.iloc[0]} 기준)</h3>')
+        parts.append(_table({
+            "선수": by_name.index, "원 소속": first.prev_team.to_numpy(),
+            **{f"{NAMES[label]} 기사": by_name[label].to_numpy() for label in LABELS},
+            "지수가 높은 구단": teams.reindex(first.index).to_numpy(), "팀 핏만 보면": (fit.team + " " + _percent(fit.fit)).to_numpy(),
+        }))
+    if "rumor_index_report" in results:
+        report = results["rumor_index_report"]
+        parts.append('<h3>과거 기사로 본 적중률</h3><p class="note">라벨을 붙인 과거 기사 가운데 날짜를 정할 수 있고 계약 전에 나온 것만 써서, '
+                     '계약 전날 기준으로 지수가 가장 높은 구단이 실제 계약한 구단인지 본 것이다. 계약 전 기사가 달린 선수가 '
+                     f'{int(report.players.iloc[0])}명뿐이라 한두 명 차이는 우연일 수 있다. 로그 가능도는 실제 구단에 준 확률의 로그 평균이고 클수록 좋다.</p>')
+        parts.append(_table({
+            "대상": report.group, "선수": report.players, "옮긴 선수": report.moved, "원 소속 잔류(기준선)": _percent(report.stay_baseline),
+            "팀 핏만": _percent(report.fit), "지수": _percent(report[f"index_{PRIOR:g}"]),
+            "로그 가능도(팀 핏)": _fixed(report.fit_log, 2), "로그 가능도(지수)": _fixed(report[f"index_{PRIOR:g}_log"], 2),
+        }))
+    parts.append("</section>")
+    return "\n".join(parts)
+
+
 def _agent(evals: pd.DataFrame) -> str:
     """질의응답 Agent 평가. 실행(모델, 도구 유무)마다 정답 수와 지어낸 숫자가 든 답의 수."""
     rows = []
@@ -462,6 +499,8 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         links.append('<a href="#destination">행선지 예측</a>')
     if "rumor_report" in results:
         links.append('<a href="#rumors">루머 등급 분류</a>')
+    if "rumor_tracker" in results or "rumor_index_report" in results:
+        links.append('<a href="#tracker">루머 트래커</a>')
     if "agent_eval" in results:
         links.append('<a href="#agent">Agent 평가</a>')
     links += ['<a href="#scorecard">모델 성적표</a>', '<a href="#sources">데이터 출처</a>']
@@ -503,6 +542,8 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         parts.append(_destination(results))
     if "rumor_report" in results:
         parts.append(_rumors(results["rumor_report"]))
+    if "rumor_tracker" in results or "rumor_index_report" in results:
+        parts.append(_tracker(results))
     if "agent_eval" in results:
         parts.append(_agent(results["agent_eval"]))
 

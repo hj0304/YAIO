@@ -63,13 +63,14 @@ def test_scorecard_value_and_missing_compensation():
 def test_destination_lists_teams_for_unsigned_players(tmp_path, monkeypatch):
     monkeypatch.setattr(tools, "DIR", tmp_path)
     pd.DataFrame([
-        dict(fa_year=2027, player_id="갑_19900101", prev_team="한화", p_stay=0.8, order=order, team=team, prob=prob, need_rank=rank)
-        for order, (team, prob, rank) in enumerate([("키움", 0.2, 4.0), ("SSG", 0.12, 5.0)], start=1)
+        dict(fa_year=2027, player_id="갑_19900101", prev_team="한화", p_stay=0.8, order=order, team=team, prob=prob, need_rank=rank, room=room)
+        for order, (team, prob, rank, room) in enumerate([("키움", 0.2, 4.0, None), ("SSG", 0.12, 5.0, 27.49)], start=1)
     ]).to_csv(tmp_path / "destination_open.csv", index=False)
     found = tools.destination("갑")
     assert found["출처"] == "YAIO 행선지 예측" and found["선수"][0]["원 소속구단에 남을 확률"] == "80%"
     assert [team["구단"] for team in found["선수"][0]["옮긴다면 갈 구단(확률순)"]] == ["키움", "SSG"]
     assert found["선수"][0]["옮긴다면 갈 구단(확률순)"][0] == {"순위": 1, "구단": "키움", "확률": "20%", "그 포지션이 빈 순서(1이 가장 빔)": 4}
+    assert found["선수"][0]["옮긴다면 갈 구단(확률순)"][1]["경쟁균형세 상한까지 여유(직전 시즌 연봉 기준)"] == "27.5억"  # 자료가 없는 구단에는 이 칸이 없다
     assert tools.destination() == found and "갑" in tools.destination("없는선수")["결과"]
 
 
@@ -83,12 +84,41 @@ def test_scorecard_lists_rumor_classifiers_by_name(processed):
     assert list(scores)[1:] == ["키워드 규칙(기준선)", "작은 인코더(roberta-small) LoRA"] and scores["작은 인코더(roberta-small) LoRA"] == {"5겹": "0.812"}
 
 
+def test_scorecard_shows_the_rumor_index_check(processed):
+    path = processed / "rumor_index_report.csv"
+    pd.DataFrame([dict(group="기사가 달린 선수 전체", players=26, moved=13, stay_baseline=0.5, fit=0.5, index_2=0.538)]).to_csv(path, index=False)
+    try:
+        scores = tools.model_scorecard()["루머 트래커 계약 가능성 지수(지수가 가장 높은 구단이 실제 계약한 구단인 비율)"]
+    finally:
+        path.unlink()
+    assert scores["지수"] == "54%" and scores["기준선(원 소속구단 잔류)"] == "50%" and "26명(이적 13명)" in scores["검증"]
+
+
 def test_rumor_grade_takes_one_title_per_line(tmp_path, monkeypatch):
     from yaio import rumors
     monkeypatch.setattr(rumors, "MODEL_DIR", tmp_path)  # 학습한 모델이 없으면 키워드 규칙으로 매긴다
     found = tools.rumor_grade("[오피셜] 가나구단, 홍길동과 FA 계약\nFA 최대어 홍길동, 어디로 갈까")
     assert found["출처"] == "YAIO 루머 신뢰 등급" and [row["등급"] for row in found["기사"]] == ["공식 발표", "기자 관측"]
     assert len(tools.rumor_grade("\n\n".join(["홍길동 FA 소식"] * 12))["기사"]) == 10  # 빈 줄은 빼고 열 개까지만 본다
+
+
+def test_rumor_tracker_shows_index_and_recent_articles(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "DIR", tmp_path)
+    assert "없다" in tools.rumor_tracker()["결과"]
+    pd.DataFrame([dict(as_of="2026-12-15", fa_year=2027, player_id="갑_19900101", prev_team="두산", team=team, fit=fit, score=score, index=index)
+                  for team, fit, score, index in [("두산", 0.6, 0.0, 0.4), ("한화", 0.3, 1.0, 0.5333), ("LG", 0.06, 0.0, 0.04), ("KT", 0.04, 0.0, 0.0267)]]
+                 ).to_csv(tmp_path / "rumor_tracker.csv", index=False)
+    pd.DataFrame([dict(player="갑", date="2026-12-15", label="sourced", teams="한화", title="[단독] 한화, 갑에 4년 제안", press="가나일보", url="https://example.com/1"),
+                  dict(player="갑", date=None, label="mention", teams=None, title="갑이 돌아본 지난 시즌", press=None, url=None)]
+                 ).to_csv(tmp_path / "rumor_articles.csv", index=False)
+    found = tools.rumor_tracker("갑")
+    mine = found["선수"][0]
+    assert found["기준일"] == "2026-12-15" and mine["기사 수"] == 2 and mine["등급별 기사 수"] == {"당사자발 구체 보도": 1, "단순 언급": 1}
+    assert mine["계약 가능성 지수(높은 순)"] == [{"구단": "한화", "지수": "53%", "팀 핏": "30%", "루머 점수": "1"}, {"구단": "두산", "지수": "40%", "팀 핏": "60%", "루머 점수": "0"},
+                                         {"구단": "LG", "지수": "4%", "팀 핏": "6%", "루머 점수": "0"}]
+    assert mine["최근 기사"][0] == {"날짜": "2026-12-15", "등급": "당사자발 구체 보도", "언론사": "가나일보", "제목": "[단독] 한화, 갑에 4년 제안", "링크": "https://example.com/1"}
+    assert mine["최근 기사"][1]["날짜"] == "" and "최근 기사" not in tools.rumor_tracker()["선수"][0]  # 이름 없이 부르면 지수만 준다
+    assert "갑" in tools.rumor_tracker("없는선수")["결과"]
 
 
 def test_missing_table_tells_how_to_make_it(tmp_path, monkeypatch):
