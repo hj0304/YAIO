@@ -118,6 +118,16 @@ def test_report_shows_saved_rumor_and_agent_evaluations(tmp_path):
     assert page.count("<td>모델</td>") == 2 and "<td>없음(기준선)</td>" in page and "<td>1 / 1</td>" in page
 
 
+def test_report_shows_the_war_reference_check(tmp_path):
+    for name in ["team_seasons", "players", "batting_seasons", "pitching_seasons", "fa_contracts"]:
+        write_csv(tmp_path, name, [])
+    pd.DataFrame([dict(kind="타자", sample="전체", seasons="2008~2025", rows=1522, spearman=0.93, pearson=0.943, spearman_min=0.864, spearman_max=0.955, mean_diff=-0.396, mae=0.566),
+                  dict(kind="타자", sample="300타석 이상", seasons="2008~2025", rows=920, spearman=0.906, pearson=0.917, spearman_min=0.799, spearman_max=0.936, mean_diff=-0.58, mae=0.74)]).to_csv(tmp_path / "war_reference_report.csv", index=False)
+    page = render({**pipeline.run(tmp_path), **pipeline.saved_evaluations(tmp_path)})
+    assert "<h3>가치 지표</h3>" in page and "<td>300타석 이상</td>" in page and "<td>0.91</td>" in page and "<td>0.80~0.94</td>" in page and "<td>-0.58</td>" in page
+    assert "<h3>가치 지표</h3>" not in render(pipeline.run(tmp_path))
+
+
 def test_report_shows_the_rumor_tracker_without_titles(tmp_path):
     for name in ["team_seasons", "players", "batting_seasons", "pitching_seasons", "fa_contracts"]:
         write_csv(tmp_path, name, [])

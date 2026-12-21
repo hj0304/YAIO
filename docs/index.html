@@ -6599,6 +6599,58 @@ figure svg { width: 100%; height: auto; }
 </table></div>
 <h3>팬 예측과 모델</h3><p class="note">팬 3명 이상이 계약 전에 예측한 계약만 센다. 팬 예상은 예측의 중앙값이고, 모델 값은 연수까지 예측한 계약 전 예상 총액이다. 팬은 경쟁 구단이나 구단 사정 같은 기록 밖의 소식을 보고 예측한다.</p>
 <p class="note">아직 결과가 없다.</p>
+<h3>가치 지표</h3><p class="note">기본 기록으로 계산한 자체 WAR 근사치를 공개된 WAR(선수별 시즌 기록 파일의 WAR 칸)과 견준 것이다. 순위 상관(스피어먼)이 1에 가까울수록 선수를 같은 순서로 세운다. 평균 차이는 자체 값에서 공개 값을 뺀 것이다. 투수는 자체 값이 FIP 기준이고 공개 값은 실점 기준으로 보여 상관이 낮다. 공개 WAR은 모델에 쓰지 않는다.</p>
+<div class="wrap"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>구분</th>
+      <th>대상</th>
+      <th>시즌</th>
+      <th>선수 시즌 수</th>
+      <th>순위 상관</th>
+      <th>시즌별 순위 상관</th>
+      <th>평균 차이(WAR)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>타자</td>
+      <td>전체</td>
+      <td>2008~2025</td>
+      <td>1522</td>
+      <td>0.93</td>
+      <td>0.86~0.96</td>
+      <td>-0.40</td>
+    </tr>
+    <tr>
+      <td>타자</td>
+      <td>300타석 이상</td>
+      <td>2008~2025</td>
+      <td>920</td>
+      <td>0.91</td>
+      <td>0.80~0.94</td>
+      <td>-0.58</td>
+    </tr>
+    <tr>
+      <td>투수</td>
+      <td>전체</td>
+      <td>2008~2025</td>
+      <td>1028</td>
+      <td>0.79</td>
+      <td>0.60~0.89</td>
+      <td>-0.49</td>
+    </tr>
+    <tr>
+      <td>투수</td>
+      <td>50이닝 이상</td>
+      <td>2008~2025</td>
+      <td>618</td>
+      <td>0.78</td>
+      <td>0.53~0.90</td>
+      <td>-0.72</td>
+    </tr>
+  </tbody>
+</table></div>
 <h3>성적 예측</h3><p class="note">다음 시즌 WAR의 평균절대오차를 "직전 시즌 그대로" 기준선과 비교한다.</p>
 <div class="wrap"><table class="dataframe">
   <thead>

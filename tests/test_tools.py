@@ -94,6 +94,17 @@ def test_scorecard_shows_the_rumor_index_check(processed):
     assert scores["지수"] == "54%" and scores["기준선(원 소속구단 잔류)"] == "50%" and "26명(이적 13명)" in scores["검증"]
 
 
+def test_scorecard_shows_the_war_reference_check(processed):
+    path = processed / "war_reference_report.csv"
+    pd.DataFrame([dict(kind="타자", sample="전체", seasons="2008~2025", rows=1522, spearman=0.93, pearson=0.943, spearman_min=0.864, spearman_max=0.955, mean_diff=-0.396, mae=0.566),
+                  dict(kind="타자", sample="300타석 이상", seasons="2008~2025", rows=920, spearman=0.906, pearson=0.917, spearman_min=0.799, spearman_max=0.936, mean_diff=-0.58, mae=0.74)]).to_csv(path, index=False)
+    try:
+        scores = tools.model_scorecard()["가치 지표(자체 WAR 근사치와 공개된 WAR의 순위 상관, 1에 가까울수록 같은 순서)"]
+    finally:
+        path.unlink()
+    assert scores == {"타자": {"검증": "2008~2025 시즌 300타석 이상 920건", "순위 상관": "0.91", "평균 차이(자체 − 공개)": "-0.58"}}
+
+
 def test_rumor_grade_takes_one_title_per_line(tmp_path, monkeypatch):
     from yaio import rumors
     monkeypatch.setattr(rumors, "MODEL_DIR", tmp_path)  # 학습한 모델이 없으면 키워드 규칙으로 매긴다

@@ -568,6 +568,15 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         "시장": crowd.fa_year, "계약 수": crowd.contracts, "팬 예상 MAPE": _percent(crowd.mape_crowd),
         "모델 MAPE": _percent(crowd.mape_model), "팬 예상 연수 적중률": _percent(crowd.hit_term_crowd),
     }))
+    if "war_reference_report" in results:
+        war = results["war_reference_report"]
+        parts.append('<h3>가치 지표</h3><p class="note">기본 기록으로 계산한 자체 WAR 근사치를 공개된 WAR(선수별 시즌 기록 파일의 WAR 칸)과 견준 것이다. '
+                     '순위 상관(스피어먼)이 1에 가까울수록 선수를 같은 순서로 세운다. 평균 차이는 자체 값에서 공개 값을 뺀 것이다. '
+                     '투수는 자체 값이 FIP 기준이고 공개 값은 실점 기준으로 보여 상관이 낮다. 공개 WAR은 모델에 쓰지 않는다.</p>')
+        parts.append(_table({
+            "구분": war.kind, "대상": war["sample"], "시즌": war.seasons, "선수 시즌 수": war.rows, "순위 상관": _fixed(war.spearman, 2),
+            "시즌별 순위 상관": _fixed(war.spearman_min, 2) + "~" + _fixed(war.spearman_max, 2), "평균 차이(WAR)": _fixed(war.mean_diff, 2),
+        }))
     parts.append('<h3>성적 예측</h3><p class="note">다음 시즌 WAR의 평균절대오차를 "직전 시즌 그대로" 기준선과 비교한다.</p>')
     parts.append(_table({
         "시즌": projection.season, "구분": projection.role, "선수 수": projection.players,
