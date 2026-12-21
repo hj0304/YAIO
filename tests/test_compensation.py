@@ -111,12 +111,14 @@ def test_read_rosters_converts_netsong_files(tmp_path):
     (folder / c.PITCHING_FILE).write_text(
         f"{common},ERA,G,CG,SHO,W,L,SV,HLD,WPCT,TBF,IP,H,HR,BB,HBP,SO,R,ER\n"
         "3,u,타나카,25,2001-01-01,P,R/R,x,일본 시즈오카고,,26 두산 아시아쿼터,,2026,두산,3.00,30,0,0,3,2,0,5,.600,150,36 1/3,30,3,10,1,35,13,12\n"
-        "4,u,박투수,22,2004-05-06,P,L/L,x,부산초-부산고,,23 넥센 2라운드 12순위,,2026,넥센,4.50,20,0,0,1,1,0,0,.500,100,22 2/3,25,2,9,0,15,12,11\n",
+        "4,u,박투수,22,2004-05-06,P,L/L,x,부산초-부산고,,23 넥센 2라운드 12순위,,2026,넥센,4.50,20,0,0,1,1,0,0,.500,100,22 2/3,25,2,9,0,15,12,11\n"
+        # 야수가 크게 진 경기에서 한 번 던진 기록. 이 선수는 투수로 잡히면 안 된다
+        "1,u,김타자,30,1996-03-04,P,R/R,x,서울초-서울고,,15 SK 1차,,2020,SK,9.00,1,0,0,0,0,0,0,-,5,1,2,0,1,0,0,1,1\n",
         encoding="utf-8")
     batting, pitching, players = c.read_rosters(tmp_path)
     assert batting.player_id.tolist() == ["김타자_19960304", "스미스_19960101"] and batting.team.iloc[0] == "SSG"
     assert batting.pos.iloc[0] == "CF" and batting.doubles.iloc[0] == 20
-    assert pitching.team.tolist() == ["두산", "키움"] and pitching.ip.round(3).tolist() == [36.333, 22.667]
+    assert pitching.team.tolist() == ["두산", "키움", "SSG"] and pitching.ip.round(3).tolist() == [36.333, 22.667, 1.0]
     info = players.set_index("player_id")
     assert info.foreign.to_dict() == {"김타자_19960304": False, "스미스_19960101": True, "타나카_20010101": True, "박투수_20040506": False}
     assert info.top_pick.to_dict() == {"김타자_19960304": True, "스미스_19960101": False, "타나카_20010101": False, "박투수_20040506": False}

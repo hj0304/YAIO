@@ -97,10 +97,13 @@ def read_rosters(data_dir=RAW_DIR) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataF
     pitching["ibb"] = np.nan
     people = pd.concat([raw_bat, raw_pit]).drop_duplicates("player_id", keep="last").set_index("player_id")
     draft = people.Draft.fillna("")
+    # 야수가 한두 번 마운드에 오른 기록 때문에 투수로 잡히지 않게, 투구한 마지막 시즌이 야수로 뛴 마지막 시즌보다 뒤일 때만 투수로 본다
+    fielded = raw_bat[raw_bat.Position != "P"].groupby("player_id").Season.max().reindex(people.index).fillna(0)
+    pitched = raw_pit.groupby("player_id").Season.max().reindex(people.index)
     players = pd.DataFrame({
         "name": people.Player,
         "birth_date": people.Born,
-        "pitcher": people.index.isin(raw_pit.player_id) & (people.Position == "P"),
+        "pitcher": (pitched > fielded).to_numpy(),
         "foreign": draft.str.contains(_FOREIGN_DRAFT) | ~people.Career.fillna("").str.split("-").str[0].str.contains(_SCHOOL),
         "top_pick": draft.str.contains(r"1차|(?<!\d)1라운드"),
     }).rename_axis("player_id").reset_index()
@@ -222,6 +225,7 @@ def fit(pools: pd.DataFrame, features=FEATURES, l2: float = L2, steps: int = 50)
     """조건부 로짓의 가중치를 뉴턴법으로 구한다. 뽑힌 선수가 후보에 있는 사건만 쓴다.
 
     특성은 학습 후보의 평균과 표준편차로 표준화한다. 가중치에는 L2 벌점을 준다.
+    pools에는 event(사건 번호), chosen(뽑혔는지), 특성 컬럼이 있으면 된다. 행선지 예측(yaio/destination.py)도 이 함수를 쓴다.
     """
     used = pools[pools.groupby("event").chosen.transform("any").astype(bool)]
     x = used[features].to_numpy(dtype=float)
@@ -230,8 +234,14 @@ def fit(pools: pd.DataFrame, features=FEATURES, l2: float = L2, steps: int = 50)
     codes, event = np.unique(used.event.to_numpy(), return_inverse=True)
     chosen = used.chosen.to_numpy(dtype=float)
     weights = np.zeros(x.shape[1])
+
+    def likelihood(w):
+        p = _choice_prob(x @ w, event, len(codes))
+        with np.errstate(divide="ignore"):
+            return np.log(p[chosen > 0]).sum() - 0.5 * l2 * w @ w, p
+
+    value, p = likelihood(weights)
     for _ in range(steps):
-        p = _choice_prob(x @ weights, event, len(codes))
         gradient = x.T @ (chosen - p) - l2 * weights
         # 헤시안: 사건마다 특성에서 확률 가중 평균을 뺀 값의 공분산
         mean_x = np.zeros((len(codes), x.shape[1]))
@@ -239,8 +249,15 @@ def fit(pools: pd.DataFrame, features=FEATURES, l2: float = L2, steps: int = 50)
         centered = x - mean_x[event]
         hessian = -(centered * p[:, None]).T @ centered - l2 * np.eye(x.shape[1])
         step = np.linalg.solve(hessian, gradient)
-        weights -= step
-        if np.abs(step).max() < 1e-8:
+        # 뉴턴 걸음이 너무 커서 가능도가 나빠지면 걸음을 반씩 줄인다. 한 특성이 선택을 거의 정할 때 발산하지 않게 한다
+        size = 1.0
+        while True:
+            new_value, new_p = likelihood(weights - size * step)
+            if new_value >= value or size < 1e-4:
+                break
+            size /= 2
+        weights, value, p = weights - size * step, new_value, new_p
+        if np.abs(size * step).max() < 1e-8:
             break
     return {"features": list(features), "mean": mean, "scale": scale, "weights": weights}
 
