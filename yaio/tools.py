@@ -166,7 +166,7 @@ def _weighted(table: pd.DataFrame, column: str, weight: str) -> float:
 
 
 def model_scorecard() -> dict:
-    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류)를 물을 때 쓴다."""
+    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수)를 물을 때 쓴다."""
     fa, projection, ranks = _table("fa_report"), _table("projection_report"), _table("standings_report")
     span = f"{int(fa.fa_year.min())}~{int(fa.fa_year.max())} 시장 {int(fa.contracts.sum())}건"
     out = {
@@ -207,6 +207,13 @@ def model_scorecard() -> dict:
         out["루머 신뢰 등급 분류(macro-F1, 1에 가까울수록 좋음)"] = {
             "검증": "5겹은 전체를 다섯으로 나눈 교차 검증, 앞→뒤는 2020~2023 시장 기사로 학습해 2024~2027 시장 기사를 평가한 것, 뒤→앞은 그 반대",
             **{METHODS[method]: {row.split: _num(row.macro_f1, 3) for row in report[report.method == method].itertuples()} for method in METHODS if method in set(report.method)},
+        }
+    if (DIR / "rumor_index_report.csv").exists():
+        from .tracker import PRIOR
+        row = _table("rumor_index_report").iloc[0]
+        out["루머 트래커 계약 가능성 지수(지수가 가장 높은 구단이 실제 계약한 구단인 비율)"] = {
+            "검증": f"계약 전에 나온 기사가 있는 과거 FA {int(row.players)}명(이적 {int(row.moved)}명). 표본이 작아 참고만 한다",
+            "지수": _pct(row[f"index_{PRIOR:g}"]), "팀 핏만": _pct(row.fit), "기준선(원 소속구단 잔류)": _pct(row.stay_baseline),
         }
     return out
 
@@ -294,4 +301,34 @@ def rumor_grade(title: str) -> dict:
     return rumors.grade([line for line in title.splitlines() if line.strip()][:10])  # 요청 하나가 서버를 오래 붙잡지 못하게 한다
 
 
-TOOLS = [fa_contract, fa_market, standings, model_scorecard, destination, compensation, player_value, search_rules, rumor_grade]
+def rumor_tracker(player: str | None = None) -> dict:
+    """미계약 FA의 루머 트래커를 본다. 어떤 선수에 대해 어떤 기사가 나왔는지, 기사와 팀 핏을 합친 구단별 계약 가능성 지수가 얼마인지 물을 때 쓴다.
+
+    player: 미계약 FA 선수 이름(예: 최재훈). 비우면 미계약 선수 전부의 지수만 본다. 이름을 주면 최근 기사 목록도 준다.
+    """
+    if not (DIR / "rumor_tracker.csv").exists():
+        return {"결과": "루머 트래커 결과가 없다. 모아 둔 기사가 없거나 미계약 FA가 없다."}
+    board, articles = _table("rumor_tracker"), _table("rumor_articles")
+    rows = _find(board, player) if player else board
+    if rows.empty:
+        waiting = ", ".join(sorted(set(board.player_id.map(_name))))
+        return {"결과": f"'{player}'의 루머 트래커가 없다. 아직 계약하지 않은 FA만 본다: {waiting}"}
+    from .rumors import NAMES
+    players = []
+    for (player_id, prev_team), group in rows.groupby(["player_id", "prev_team"], sort=False):
+        mine = articles[articles.player == _name(player_id)]
+        entry = {"선수": _name(player_id), "원 소속구단": prev_team, "기사 수": len(mine),
+                 "등급별 기사 수": {NAMES[label]: int(count) for label, count in mine.label.value_counts().items()},
+                 "계약 가능성 지수(높은 순)": [{"구단": row.team, "지수": _pct(row.index_), "팀 핏": _pct(row.fit), "루머 점수": _num(row.score, 2)}
+                                     for row in group.rename(columns={"index": "index_"}).nlargest(3, "index_").itertuples()]}
+        if player:
+            entry["최근 기사"] = [{"날짜": row.date, "등급": NAMES[row.label], "언론사": row.press, "제목": row.title, "링크": row.url}
+                              for row in mine.fillna("").head(5).itertuples()]
+        players.append(entry)
+    return {"출처": "YAIO 루머 트래커", "기준일": str(board.as_of.iloc[0]), "선수": players,
+            "설명": "지수는 팀 핏(행선지 예측의 구단별 확률)에 루머 점수를 합친 값이다. 루머 점수는 선수와 구단이 한 제목에 나온 기사를 "
+                    "신뢰 등급과 최신성으로 가중해 더한 것이다(공식 발표와 단순 언급은 넣지 않는다). 기사가 없으면 지수는 팀 핏과 같다. "
+                    "제목만 보므로 함께 나왔다고 협상 중이라는 뜻은 아니다. 지수가 과거에 얼마나 맞았는지는 모델 성적표(model_scorecard)에 있다."}
+
+
+TOOLS = [fa_contract, fa_market, standings, model_scorecard, destination, compensation, player_value, search_rules, rumor_grade, rumor_tracker]

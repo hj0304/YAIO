@@ -188,14 +188,26 @@ def predict_open(table: pd.DataFrame, pools: pd.DataFrame, top: int = TOP) -> pd
     return others.assign(p_stay=others.event.map(stay))[columns].reset_index(drop=True)
 
 
+def fit_open(table: pd.DataFrame, pools: pd.DataFrame) -> pd.DataFrame:
+    """가장 최근 시장의 미계약 FA마다 원 소속구단을 포함한 모든 구단의 확률(선수마다 합이 1). 루머 트래커가 팀 핏으로 쓴다."""
+    columns = ["fa_year", "player_id", "prev_team", "team", "prob"]
+    waiting = table[~table.signed & (table.fa_year == table.fa_year.max())]
+    test = pools[pools.event.isin(waiting.index)]
+    if test.empty or not pools.chosen.any():
+        return pd.DataFrame(columns=columns)
+    test = test.assign(prob=compensation.predict(compensation.fit(pools, FEATURES), test))
+    return test.join(waiting[["fa_year", "player_id", "prev_team"]], on="event")[columns].reset_index(drop=True)
+
+
 def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
-    """data/raw에서 행선지 예측 결과 표 셋(backtest, report, open)을 만든다."""
+    """data/raw에서 행선지 예측 결과 표 넷(backtest, report, open, fit)을 만든다."""
     team_seasons = load("team_seasons", data_dir)
     batting, pitching, players = compensation.read_rosters(data_dir)
     table, pools = build(load("fa_contracts", data_dir), batting, pitching, players, league_constants(team_seasons), team_seasons,
                          read_payroll(data_dir))
     results = backtest(table, pools)
-    return {"destination_backtest": results, "destination_report": summarize(results), "destination_open": predict_open(table, pools)}
+    return {"destination_backtest": results, "destination_report": summarize(results), "destination_open": predict_open(table, pools),
+            "destination_fit": fit_open(table, pools)}
 
 
 def main():

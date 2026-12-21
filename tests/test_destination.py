@@ -108,6 +108,9 @@ def test_predict_open_shows_only_the_latest_market():
     assert open_.player_id.unique().tolist() == ["선수95_19900101"] and open_.order.tolist() == [1, 2, 3]
     assert open_.prob.is_monotonic_decreasing and open_.prob.sum() < 1 and "팀0" not in set(open_.team)
     assert 0 < open_.p_stay.iloc[0] < 1 and d.predict_open(table[table.signed], pools).empty
+    fit = d.fit_open(table, pools)  # 원 소속구단을 포함한 모든 구단의 확률
+    assert fit.player_id.unique().tolist() == ["선수95_19900101"] and len(fit) == 6 and fit.prob.sum() == pytest.approx(1)
+    assert fit.prob[fit.team == "팀0"].iloc[0] == pytest.approx(open_.p_stay.iloc[0]) and d.fit_open(table[table.signed], pools).empty
 
 
 def test_fit_stays_finite_when_one_feature_decides_everything():

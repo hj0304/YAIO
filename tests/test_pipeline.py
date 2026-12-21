@@ -116,3 +116,17 @@ def test_report_shows_saved_rumor_and_agent_evaluations(tmp_path):
     # 방법은 정해 둔 순서(기준선 먼저)로, 검증 방식은 열로 놓는다
     assert page.index("키워드 규칙(기준선)") < page.index("작은 인코더(roberta-small) LoRA") and "<td>0.600</td>" in page and "<td>없음</td>" in page
     assert page.count("<td>모델</td>") == 2 and "<td>없음(기준선)</td>" in page and "<td>1 / 1</td>" in page
+
+
+def test_report_shows_the_rumor_tracker_without_titles(tmp_path):
+    for name in ["team_seasons", "players", "batting_seasons", "pitching_seasons", "fa_contracts"]:
+        write_csv(tmp_path, name, [])
+    board = pd.DataFrame([dict(as_of="2026-12-15", fa_year=2027, player_id="갑_19900101", prev_team="두산", team=team, fit=fit, score=score, index=index)
+                          for team, fit, score, index in [("두산", 0.6, 0.0, 0.4), ("한화", 0.3, 1.0, 0.5333), ("LG", 0.1, 0.0, 0.0667)]])
+    articles = pd.DataFrame([dict(player="갑", date="2026-12-15", label="sourced", teams="한화", title="[단독] 한화, 갑에 4년 제안", press="가나일보", url="https://example.com/1")])
+    pd.DataFrame([dict(group="기사가 달린 선수 전체", players=26, moved=13, stay_baseline=0.5, fit=0.5, fit_log=-1.79, index_2=0.54, index_2_log=-1.63)]
+                 ).to_csv(tmp_path / "rumor_index_report.csv", index=False)
+    page = render({**pipeline.run(tmp_path), **pipeline.saved_evaluations(tmp_path), "rumor_tracker": board, "rumor_articles": articles})
+    assert 'href="#tracker"' in page and "2027 시장 미계약 선수 (2026-12-15 기준)" in page
+    assert "<td>한화 53%, 두산 40%, LG 7%</td>" in page and "<td>두산 60%</td>" in page and "26명뿐" in page and "<td>54%</td>" in page and "<td>-1.63</td>" in page
+    assert "4년 제안" not in page and "example.com" not in page  # 기사 제목과 링크는 싣지 않는다

@@ -64,6 +64,7 @@ footer { max-width: 980px; margin: 2rem auto; padding: 0 1rem 2rem; }
     <button role="tab" data-tab="standings">순위 예측</button>
     <button role="tab" data-tab="destination">행선지</button>
     <button role="tab" data-tab="compensation">보상선수</button>
+    <button role="tab" data-tab="tracker">루머 트래커</button>
     <button role="tab" data-tab="rumors">루머 등급</button>
     <button role="tab" data-tab="scorecard">모델 성적표</button>
     <a href="/report">전체 보고서 →</a>
@@ -86,6 +87,7 @@ footer { max-width: 980px; margin: 2rem auto; padding: 0 1rem 2rem; }
   <section id="standings" hidden></section>
   <section id="destination" hidden></section>
   <section id="compensation" hidden></section>
+  <section id="tracker" hidden></section>
   <section id="rumors" hidden>
     <form id="rumor-form">
       <textarea id="titles" rows="4" placeholder="FA 기사 제목을 한 줄에 하나씩 붙여 넣으세요 (열 개까지)" aria-label="기사 제목" required></textarea>
@@ -121,6 +123,7 @@ async function api(path, params = {}, options) {
 function cell(key, value) {
   if (key === "판정" && value in VERDICT) return el("span", {className: "badge " + VERDICT[value], textContent: value});
   if (key === "판정" && value === "적정") return el("span", {className: "badge", textContent: value});
+  if (key === "링크" && /^https?:\/\//.test(value)) return el("a", {href: value, target: "_blank", rel: "noopener noreferrer", textContent: "기사 열기"});
   return render(value);
 }
 
@@ -206,6 +209,20 @@ const LOADERS = {
     const rows = data["선수"].map((item) => ({"선수": item["선수"], "원 소속구단": item["원 소속구단"], "남을 확률": item["원 소속구단에 남을 확률"],
       "옮긴다면 갈 구단": item["옮긴다면 갈 구단(확률순)"].map((team) => `${team["구단"]} ${team["확률"]}`).join(", ")}));
     return [el("h2", {textContent: `${data["선수"][0]["FA 시장"]} 시장 미계약 선수의 행선지`}), table(rows), el("p", {className: "note", textContent: data["설명"]})];
+  }),
+  tracker: () => fill($("#tracker"), async () => {
+    const data = await api("rumor_tracker");
+    if (data["결과"]) return [el("p", {className: "note", textContent: data["결과"]})];
+    const detail = el("div");
+    const pick = (row) => fill(detail, async () => {
+      const mine = (await api("rumor_tracker", {player: row["선수"]}))["선수"][0];
+      return [el("h2", {textContent: `${mine["선수"]} 구단별 지수와 최근 기사`}), table(mine["계약 가능성 지수(높은 순)"]),
+        mine["최근 기사"].length ? table(mine["최근 기사"]) : el("p", {className: "note", textContent: "모아 둔 기사가 없습니다."})];
+    });
+    const rows = data["선수"].map((item) => ({"선수": item["선수"], "원 소속구단": item["원 소속구단"], "기사 수": item["기사 수"],
+      "지수가 높은 구단": item["계약 가능성 지수(높은 순)"].map((team) => `${team["구단"]} ${team["지수"]}`).join(", ")}));
+    return [el("h2", {textContent: `미계약 선수 루머 트래커 (${data["기준일"]} 기준)`}), el("p", {className: "note", textContent: "선수를 누르면 구단별 지수와 최근 기사가 나옵니다."}),
+      table(rows, pick), detail, el("p", {className: "note", textContent: data["설명"]})];
   }),
   compensation: () => fill($("#compensation"), async () => {
     const data = await api("compensation");
