@@ -166,7 +166,7 @@ def _weighted(table: pd.DataFrame, column: str, weight: str) -> float:
 
 
 def model_scorecard() -> dict:
-    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수)를 물을 때 쓴다."""
+    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 가치 지표, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수)를 물을 때 쓴다."""
     fa, projection, ranks = _table("fa_report"), _table("projection_report"), _table("standings_report")
     span = f"{int(fa.fa_year.min())}~{int(fa.fa_year.max())} 시장 {int(fa.contracts.sum())}건"
     out = {
@@ -189,6 +189,11 @@ def model_scorecard() -> dict:
         },
         "판정 사후 검증(계약 기간에 WAR 1당 치른 금액)": {row.verdict: _won(row.cost_per_war) for row in _table("fa_realized").itertuples()},
     }
+    if (DIR / "war_reference_report.csv").exists():
+        out["가치 지표(자체 WAR 근사치와 공개된 WAR의 순위 상관, 1에 가까울수록 같은 순서)"] = {
+            row.kind: {"검증": f"{row.seasons} 시즌 {row['sample']} {int(row.rows)}건", "순위 상관": _num(row.spearman, 2), "평균 차이(자체 − 공개)": _num(row.mean_diff, 2)}
+            for _, row in _table("war_reference_report").query("sample != '전체'").iterrows()
+        }
     if (DIR / "compensation_report.csv").exists():
         out["보상선수 예측(실제 지명 선수가 상위 후보에 든 비율)"] = {
             row.method: {"사건 수": int(row.events), "상위 5명": _pct(row.top5), "상위 10명": _pct(row.top10)}

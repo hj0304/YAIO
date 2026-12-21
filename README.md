@@ -52,6 +52,7 @@ KBO FA 계약을 세이버메트릭스와 시장 가격으로 판정하는 분�
 | `experiments/price_model.py` | 가격 모델의 특성과 모델 종류를 비교한 실험 |
 | `experiments/compensation_model.py` | 보상선수 예측 모형의 특성을 비교한 실험 |
 | `experiments/destination_model.py` | 행선지 예측 모형의 특성을 비교한 실험 |
+| `experiments/war_reference.py` | 자체 WAR 근사치와 공개된 WAR의 순위 상관 |
 | `experiments/rumor_models.py` | 신뢰 등급 분류기 비교(키워드 규칙, TF-IDF, 임베딩, 파인튜닝, LoRA, LLM) |
 | `experiments/rumor_index.py` | 계약 가능성 지수가 과거 FA의 실제 행선지를 맞히는지 본 실험 |
 | `experiments/rules_*.py` | 규정 검색 모델과 답변 모델을 고른 실험 |
@@ -60,6 +61,7 @@ KBO FA 계약을 세이버메트릭스와 시장 가격으로 판정하는 분�
 ## 방법과 한계
 
 - 가치 지표는 FanGraphs의 WAR 계산식을 따른다. 기본 기록만 쓰므로 타자의 수비 득점과 구장 보정, 투수의 레버리지 보정은 없다.
+- 이 값을 공개된 WAR과 견줬다(`experiments/war_reference.py`). 2008~2025 시즌의 순위 상관(스피어먼)은 300타석 이상 타자 920시즌에서 0.91, 50이닝 이상 투수 618시즌에서 0.78이다. 투수가 낮은 것은 자체 값이 FIP(삼진, 볼넷, 홈런) 기준이고 공개 값은 실점 기준으로 보이기 때문이다. 자체 값이 평균 0.6~0.7 작은데, 적정가 모델이 자체 WAR 1당 단가를 따로 학습하므로 눈금 차이는 단가에 흡수된다. 타자의 차이는 지명타자(−1.0)에서 가장 크고 3루수(−0.2)에서 가장 작다. 기준은 선수별 시즌 기록 파일의 WAR 칸이고 출처는 확인하지 못했다. 이 WAR은 모델에 쓰지 않고 값도 올리지 않는다.
 - wOBA 가중치는 Tom Tango의 방식으로 시즌마다 리그 합계에서 구한다.
 - 성적 예측은 Tom Tango의 Marcel 방식을 요소별로 나눈 것이다. 타자는 볼넷, 삼진, 홈런, 인플레이 타율, 장타 비율을, 투수는 피홈런, 볼넷, 삼진을 따로 예측한다. 요소마다 최근 시즌을 가중 평균하고 리그 평균을 섞은 뒤 나이로 보정한다. 머신러닝 모델이 아니라 고정 공식이고, 상수는 KBO 기록에 맞춰 골랐다(아래 표).
 - 적정 금액 모델은 log(총액)을 예측 WAR, log(계약 연수), 나이, 나이², 투수 여부, 예상 출장량, 예측 WAR × log(계약 연수)로 설명하는 선형 회귀다. 그 해 시장보다 앞선 계약으로만 학습한다. 같은 예측 WAR이라도 주전으로 뛸 선수가 더 받았고, 예측 WAR이 높은 선수의 장기 계약은 단순 곱보다 덜 받았다.
@@ -306,6 +308,7 @@ docker run --rm -p 8000:8000 -v ${PWD}/data:/app/data --env-file .env yaio
 .venv\Scripts\python experiments/rumor_models.py --finetune --base --llm
 .venv\Scripts\python experiments/destination_model.py
 .venv\Scripts\python experiments/rumor_index.py
+.venv\Scripts\python experiments/war_reference.py 타격.csv 투구.csv
 ```
 
 `agent_eval.py`는 `data/agent_questions.csv`의 질문을 Agent에게 묻고 채점한다. `--baseline`은 도구 없이 같은 모델에게만 묻는다. Gemini 무료 등급은 하루 500회라 두 평가를 같은 날 돌리면 한도에 걸릴 수 있다. `--local`을 붙이면 노트북 모델로 돈다.

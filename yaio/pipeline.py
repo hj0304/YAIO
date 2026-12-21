@@ -66,9 +66,9 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
 
 
 def saved_evaluations(output_dir=OUTPUT_DIR) -> dict[str, pd.DataFrame]:
-    """실험 스크립트가 따로 저장해 둔 평가 표(루머 분류기 비교, Agent 평가). 있으면 보고서에 싣는다."""
+    """실험 스크립트가 따로 저장해 둔 평가 표(루머 분류기 비교, 루머 지수 검증, 공개 WAR과의 비교, Agent 평가). 있으면 보고서에 싣는다."""
     found = {}
-    for name in ("rumor_report", "rumor_index_report"):
+    for name in ("rumor_report", "rumor_index_report", "war_reference_report"):
         if (Path(output_dir) / f"{name}.csv").exists():
             found[name] = pd.read_csv(Path(output_dir) / f"{name}.csv")
     runs = [pd.read_csv(path).assign(run=path.stem.removeprefix("agent_eval_")) for path in sorted(Path(output_dir).glob("agent_eval_*.csv"))]
