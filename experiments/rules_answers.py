@@ -10,22 +10,16 @@ OpenAI 형식(/chat/completions)을 받는 곳이면 로컬(Ollama)이든 외부
 """
 import argparse
 import csv
-import json
-import os
 import re
 import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 import numpy as np
 
 from yaio.rules import build_chunks
+from yaio.rules_chat import NOT_FOUND, SYSTEM, chat, rules_prompt
 
 ROOT = Path(__file__).resolve().parent.parent
-NOT_FOUND = "규정에서 찾지 못했습니다"
-SYSTEM = ("너는 KBO 규정 안내원이다. 아래 '규정'에 적힌 내용만 근거로 답한다. 2026년판 규정이며 '올해'는 2026년이다. "
-          f"두 문장 이내로 답하고 끝에 근거 조문 이름을 괄호 안에 적는다. 규정에 답이 없으면 '{NOT_FOUND}'라고만 답한다.")
 
 
 def flat(text: str) -> str:
@@ -44,40 +38,6 @@ def is_correct(answer: str, key: str) -> bool:
     return all(any(has(word) for word in group.split("|")) for group in key.split("&"))
 
 
-def api_key(name: str) -> str:
-    if not name:
-        return ""
-    if name in os.environ:
-        return os.environ[name]
-    env = ROOT / ".env"
-    for line in env.read_text(encoding="utf-8").splitlines() if env.exists() else []:
-        if line.startswith(name + "="):
-            return line.split("=", 1)[1].strip().strip("\"'")
-    raise SystemExit(f"{name}가 환경 변수에도 .env에도 없다")
-
-
-def chat(url: str, model: str, key: str, effort: str, user: str) -> tuple[str, float]:
-    """답과 걸린 시간(초). 무료 한도에 걸리면 기다렸다 다시 보내고, 기다린 시간은 세지 않는다."""
-    body = {"model": model, "temperature": 0, "max_tokens": 400,
-            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]}
-    if effort:
-        body["reasoning_effort"] = effort
-    headers = {"Content-Type": "application/json", "User-Agent": "rules-eval/0.1"}
-    if key:
-        headers["Authorization"] = f"Bearer {key}"
-    request = urllib.request.Request(url.rstrip("/") + "/chat/completions", json.dumps(body).encode(), headers)
-    for attempt in range(6):
-        start = time.time()
-        try:
-            with urllib.request.urlopen(request, timeout=300) as response:
-                content = json.load(response)["choices"][0]["message"].get("content") or ""
-            return content.strip(), time.time() - start
-        except urllib.error.HTTPError as error:
-            if error.code not in (429, 503) or attempt == 5:
-                raise SystemExit(f"HTTP {error.code}: {error.read().decode('utf-8', 'replace')[:500]}")
-            time.sleep(30)
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("url")
@@ -86,29 +46,29 @@ def main():
     parser.add_argument("--top", type=int, default=3, help="모델에 줄 조문 조각 수")
     parser.add_argument("--effort", default="none", help="생각 단계 세기. 이 값을 받지 않는 모델에는 빈 문자열을 준다")
     parser.add_argument("--limit", type=int, help="앞에서부터 이 수만큼만 묻는다")
+    parser.add_argument("--questions", default="rules_questions.csv", help="data 폴더의 질문 파일")
     parser.add_argument("--pause", type=float, default=0, help="질문 사이에 쉬는 초. 분당 요청 한도가 있는 무료 API에 쓴다")
     args = parser.parse_args()
 
     chunks = build_chunks()
-    scores = np.load(ROOT / "data" / "processed" / "rules_scores_KURE-v2.npy")
-    with open(ROOT / "data" / "rules_questions.csv", encoding="utf-8") as file:
+    tag = Path(args.questions).stem.removeprefix("rules_questions")
+    scores = np.load(ROOT / "data" / "processed" / f"rules_scores_KURE-v2{tag}.npy")
+    with open(ROOT / "data" / args.questions, encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     assert scores.shape == (len(rows), len(chunks)), "검색 점수가 지금 조각·질문과 맞지 않는다. rules_retrieval.py를 다시 돌린다"
-    key = api_key(args.key_env)
 
     results = []
     for number, (row, score) in enumerate(list(zip(rows, scores))[:args.limit], 1):
         picked = [chunks[i] for i in (-score).argsort(kind="stable")[:args.top]]
         found = any(c.id in row["article"].split("|") and flat(row["phrase"]) in flat(c.text) for c in picked)
-        rules = "\n\n".join(f"[{c.id} {c.title}]\n{c.text}" for c in picked)
-        answer, seconds = chat(args.url, args.model, key, args.effort, f"규정:\n{rules}\n\n질문: {row['question']}")
+        answer, seconds = chat(SYSTEM, rules_prompt(picked, row["question"]), args.url, args.model, args.key_env, args.effort)
         time.sleep(args.pause)
         correct = is_correct(answer, row["answer"])
         results.append({"번호": number, "질문": row["question"], "조문 있음": int(found), "정답": int(correct), "초": round(seconds, 1), "답": answer})
         print(f"{number:2d} {'O' if correct else 'X'} {'조문 있음' if found else '조문 없음'} {seconds:5.1f}초 | {row['question']} → {answer[:90]!r}", flush=True)
 
     name = re.sub(r"[^\w.-]", "_", args.model)
-    out = ROOT / "data" / "processed" / f"rules_answers_{name}_top{args.top}.csv"
+    out = ROOT / "data" / "processed" / f"rules_answers_{name}_top{args.top}{tag}.csv"
     with open(out, "w", encoding="utf-8", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=list(results[0]))
         writer.writeheader()

@@ -2,6 +2,7 @@
 
     python experiments/rules_retrieval.py                # 키워드 검색(BM25)만
     python experiments/rules_retrieval.py nlpai-lab/KURE-v2   # 임베딩 모델과, 키워드 검색을 합친 결과
+    python experiments/rules_retrieval.py nlpai-lab/KURE-v2 rules_questions_holdout.csv   # 다른 질문 파일(data 폴더)로
 
 질문 60개(data/rules_questions.csv)는 조문을 읽고 손으로 만들었다. 조문 이름이 맞고 정답 문구까지 든 조각만 정답으로 센다.
 """
@@ -26,8 +27,8 @@ def flat(text: str) -> str:
     return "".join(text.split())
 
 
-def load_questions(chunks) -> list[tuple[str, set[int]]]:
-    with open(ROOT / "data" / "rules_questions.csv", encoding="utf-8") as file:
+def load_questions(chunks, filename: str) -> list[tuple[str, set[int]]]:
+    with open(ROOT / "data" / filename, encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
     questions = []
     for row in rows:
@@ -93,19 +94,22 @@ def report(label: str, scores: np.ndarray, questions) -> list[int]:
 def main():
     chunks = build_chunks()
     texts = [f"{chunk.id} [{chunk.title}]\n{chunk.text}" for chunk in chunks]
-    questions = load_questions(chunks)
+    filename = next((arg for arg in sys.argv[1:] if arg.endswith(".csv")), "rules_questions.csv")
+    tag = Path(filename).stem.removeprefix("rules_questions")  # 기본 질문 파일은 "", 나머지는 "_holdout"처럼 결과 이름 뒤에 붙는다
+    models = [arg for arg in sys.argv[1:] if not arg.endswith(".csv")]
+    questions = load_questions(chunks, filename)
     queries = [question for question, _ in questions]
     print(f"조각 {len(chunks)}개 · 질문 {len(questions)}개")
     keyword = bm25_scores(texts, queries)
     results = {"BM25": report("키워드(BM25)", keyword, questions)}
-    for name in sys.argv[1:]:
+    for name in models:
         scores, seconds = embedding_scores(name, texts, queries)
         short = name.split("/")[-1]
         results[short] = report(short, scores, questions)
         results[f"{short}+BM25"] = report(f"{short[:18]} + BM25", 1 / (60 + ranks(scores)) + 1 / (60 + ranks(keyword)), questions)
         print("   " + " · ".join(f"{key} {value:.2f}초" for key, value in seconds.items()))
-        np.save(ROOT / "data" / "processed" / f"rules_scores_{short}.npy", scores)
-    out = ROOT / "data" / "processed" / f"rules_retrieval_{'_'.join(n.split('/')[-1] for n in sys.argv[1:]) or 'bm25'}.json"
+        np.save(ROOT / "data" / "processed" / f"rules_scores_{short}{tag}.npy", scores)
+    out = ROOT / "data" / "processed" / f"rules_retrieval_{'_'.join(n.split('/')[-1] for n in models) or 'bm25'}{tag}.json"
     out.write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
 
 
