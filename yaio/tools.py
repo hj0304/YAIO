@@ -83,7 +83,7 @@ def _waiting(row) -> dict:
 
 
 def fa_contract(player: str, year: int | None = None) -> dict:
-    """선수의 FA 계약 판정을 찾는다. 계약이 오버페이인지, 적정 금액과 구간이 얼마인지, 미계약 선수의 예상 계약이 얼마인지 물을 때 쓴다.
+    """선수의 FA 계약 판정과 계약 첫해(다음 시즌) 예측 WAR을 찾는다. 계약이 오버페이인지, 적정 금액과 구간·시장 예상가가 얼마인지, FA 선수의 다음 시즌 예측 WAR이나 미계약 선수의 예상 계약이 얼마인지 물을 때 쓴다.
 
     player: 선수 이름(예: 양의지). year: FA 시장 연도(예: 2027은 2026 시즌 뒤 열린 시장). 비우면 그 선수의 모든 FA 계약.
     """
@@ -166,7 +166,7 @@ def _weighted(table: pd.DataFrame, column: str, weight: str) -> float:
 
 
 def model_scorecard() -> dict:
-    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 가치 지표, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수)를 물을 때 쓴다."""
+    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 가치 지표, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수), 그리고 판정 사후 검증(오버페이·적정·염가 등 판정별 계약 기간에 실제로 WAR 1당 치른 금액)을 물을 때 쓴다."""
     fa, projection, ranks = _table("fa_report"), _table("projection_report"), _table("standings_report")
     span = f"{int(fa.fa_year.min())}~{int(fa.fa_year.max())} 시장 {int(fa.contracts.sum())}건"
     out = {
@@ -268,7 +268,7 @@ def compensation(player: str | None = None) -> dict:
 
 
 def player_value(player: str) -> dict:
-    """선수의 시즌별 가치를 본다. 선수의 연도별 WAR, wOBA(타자), FIP(투수)를 물을 때 쓴다. FA 시장에 나온 적이 있는 선수만 있다.
+    """선수의 지나간 시즌별 실제 기록 가치를 본다. 과거 연도별 WAR, wOBA(타자), FIP(투수)를 물을 때 쓴다(다음 시즌 예측 WAR은 fa_contract에 있다). FA 시장에 나온 적이 있는 선수만 있다.
 
     player: 선수 이름.
     """
