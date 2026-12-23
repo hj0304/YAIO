@@ -6189,7 +6189,7 @@ figure svg { width: 100%; height: auto; }
 </section>
 <section id="tracker"><h2>루머 트래커</h2>
 <p class="note">모아 둔 기사 제목에 신뢰 등급을 매기고, 제목에 선수와 함께 나온 구단을 찾아 구단별 루머 점수를 낸다. 점수는 기사마다 등급 가중치(당사자발 1, 기자 관측 0.5, 단순 언급 0)에 최신성(14일마다 절반)을 곱해 더한 값이다. 미계약 선수의 이름이 나온 공식 발표는 FA 공시나 다른 선수의 계약이라 세지 않는다. 계약 가능성 지수는 팀 핏(행선지 예측의 구단별 확률)을 당사자발 기사 2건만큼 믿고 루머 점수와 합친 것이다. 기사가 없으면 지수는 팀 핏과 같다. 제목만 보므로 함께 나왔다고 협상 중이라는 뜻은 아니다. 기사 제목과 본문은 싣지 않는다.</p>
-<h3>2027 시장 미계약 선수 (2026-12-22 기준)</h3>
+<h3>2027 시장 미계약 선수 (2026-12-23 기준)</h3>
 <div class="wrap"><table class="dataframe">
   <thead>
     <tr style="text-align: right;">
@@ -6261,7 +6261,7 @@ figure svg { width: 100%; height: auto; }
       <td>0</td>
       <td>3</td>
       <td>1</td>
-      <td>NC 67%, 한화 7%, SSG 5%</td>
+      <td>NC 66%, 한화 7%, SSG 5%</td>
       <td>NC 62%</td>
     </tr>
     <tr>
@@ -6320,6 +6320,197 @@ figure svg { width: 100%; height: auto; }
       <td>8%</td>
       <td>-3.18</td>
       <td>-2.89</td>
+    </tr>
+  </tbody>
+</table></div>
+<h3>신뢰 등급·언론사별 보도 성향과 계약 전 구단 언급 적중률</h3><p class="note">계약 발표 전 120일 안에 선수와 구단이 한 제목에 함께 나온 당사자발·기자 관측 기사에서 언급 구단이 실제 계약 구단과 맞았는지 셌다. 표본이 작아 개별 언론사의 우열보다는 등급별 적중률 차이를 보는 참고치이며, 기사 제목과 링크 원본은 싣지 않는다.</p>
+<div class="wrap"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>신뢰 등급</th>
+      <th>구단 언급 수</th>
+      <th>적중 수</th>
+      <th>적중률</th>
+      <th>이적 선수 언급</th>
+      <th>이적 적중률</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>기자 관측</td>
+      <td>12</td>
+      <td>6</td>
+      <td>50%</td>
+      <td>5</td>
+      <td>20%</td>
+    </tr>
+    <tr>
+      <td>당사자발 구체 보도</td>
+      <td>5</td>
+      <td>5</td>
+      <td>100%</td>
+      <td>2</td>
+      <td>100%</td>
+    </tr>
+  </tbody>
+</table></div>
+<div class="wrap"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>언론사</th>
+      <th>전체 기사</th>
+      <th>공식 발표</th>
+      <th>당사자발</th>
+      <th>기자 관측</th>
+      <th>단순 언급</th>
+      <th>루머 중 당사자발 비중</th>
+      <th>계약 전 구단 언급</th>
+      <th>언급 적중률</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>OSEN</td>
+      <td>101</td>
+      <td>10</td>
+      <td>20</td>
+      <td>36</td>
+      <td>35</td>
+      <td>36%</td>
+      <td>3</td>
+      <td>33%</td>
+    </tr>
+    <tr>
+      <td>스포티비뉴스</td>
+      <td>55</td>
+      <td>9</td>
+      <td>8</td>
+      <td>18</td>
+      <td>20</td>
+      <td>31%</td>
+      <td>1</td>
+      <td>100%</td>
+    </tr>
+    <tr>
+      <td>v</td>
+      <td>45</td>
+      <td>4</td>
+      <td>9</td>
+      <td>19</td>
+      <td>13</td>
+      <td>32%</td>
+      <td>6</td>
+      <td>50%</td>
+    </tr>
+    <tr>
+      <td>MK스포츠</td>
+      <td>33</td>
+      <td>12</td>
+      <td>1</td>
+      <td>3</td>
+      <td>17</td>
+      <td>25%</td>
+      <td>1</td>
+      <td>100%</td>
+    </tr>
+    <tr>
+      <td>스포츠경향</td>
+      <td>20</td>
+      <td>4</td>
+      <td>5</td>
+      <td>2</td>
+      <td>9</td>
+      <td>71%</td>
+      <td>1</td>
+      <td>100%</td>
+    </tr>
+    <tr>
+      <td>서울신문</td>
+      <td>14</td>
+      <td>6</td>
+      <td>0</td>
+      <td>3</td>
+      <td>5</td>
+      <td>0%</td>
+      <td>1</td>
+      <td>0%</td>
+    </tr>
+    <tr>
+      <td>머니투데이</td>
+      <td>14</td>
+      <td>4</td>
+      <td>2</td>
+      <td>2</td>
+      <td>6</td>
+      <td>50%</td>
+      <td>1</td>
+      <td>100%</td>
+    </tr>
+    <tr>
+      <td>뉴시스</td>
+      <td>11</td>
+      <td>4</td>
+      <td>1</td>
+      <td>2</td>
+      <td>4</td>
+      <td>33%</td>
+      <td>1</td>
+      <td>100%</td>
+    </tr>
+    <tr>
+      <td>한국일보</td>
+      <td>8</td>
+      <td>6</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0%</td>
+      <td>1</td>
+      <td>100%</td>
+    </tr>
+    <tr>
+      <td>데일리안</td>
+      <td>7</td>
+      <td>1</td>
+      <td>0</td>
+      <td>2</td>
+      <td>4</td>
+      <td>0%</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>스포츠서울</td>
+      <td>6</td>
+      <td>1</td>
+      <td>1</td>
+      <td>1</td>
+      <td>3</td>
+      <td>50%</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>스타뉴스</td>
+      <td>5</td>
+      <td>2</td>
+      <td>0</td>
+      <td>2</td>
+      <td>1</td>
+      <td>0%</td>
+      <td></td>
+      <td></td>
+    </tr>
+    <tr>
+      <td>위키트리</td>
+      <td>5</td>
+      <td>3</td>
+      <td>0</td>
+      <td>1</td>
+      <td>1</td>
+      <td>0%</td>
+      <td></td>
+      <td></td>
     </tr>
   </tbody>
 </table></div>
@@ -6666,6 +6857,113 @@ figure svg { width: 100%; height: auto; }
       <td>0.78</td>
       <td>0.53~0.90</td>
       <td>-0.72</td>
+    </tr>
+  </tbody>
+</table></div>
+<h3>기록류 문서 검색</h3><p class="note">KBO 가이드북·레코드북·연감 3권을 표·쪽 단위로 나눈 뒤 질문 30개에서 정답 조각이 상위 후보에 드는지 비교한 것이다. 은어가 많았던 규정집과 달리 선수 이름·연도·배번이 중심인 기록류 문서에서는 형태소 키워드 검색(BM25)과 문장 임베딩의 순위 역수 합(하이브리드)이 상호 보완한다.</p>
+<div class="wrap"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>검색 방법</th>
+      <th>1위 적중</th>
+      <th>상위 3개</th>
+      <th>상위 5개</th>
+      <th>상위 10개</th>
+      <th>MRR</th>
+      <th>질문당(ms)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>키워드 검색(BM25)</td>
+      <td>37%</td>
+      <td>63%</td>
+      <td>63%</td>
+      <td>70%</td>
+      <td>0.501</td>
+      <td>15.4</td>
+    </tr>
+    <tr>
+      <td>문장 임베딩(MiniLM-L12)</td>
+      <td>7%</td>
+      <td>27%</td>
+      <td>30%</td>
+      <td>33%</td>
+      <td>0.186</td>
+      <td>43.7</td>
+    </tr>
+    <tr>
+      <td>문장 임베딩(multilingual-e5-small)</td>
+      <td>40%</td>
+      <td>47%</td>
+      <td>63%</td>
+      <td>73%</td>
+      <td>0.494</td>
+      <td>45.7</td>
+    </tr>
+    <tr>
+      <td>하이브리드(e5-small + BM25 RRF)</td>
+      <td>57%</td>
+      <td>70%</td>
+      <td>77%</td>
+      <td>90%</td>
+      <td>0.657</td>
+      <td>61.1</td>
+    </tr>
+  </tbody>
+</table></div>
+<h3>선수·유니폼 시각 인식</h3><p class="note">2026 가이드북의 10개 구단 선수단 상반신 사진 1,267장으로 구단 유니폼 10분류를 5겹 층화 교차 검증한 성적이다. 변형 평가는 촬영 각도·조명 차이를 흉내 내 무작위 크롭·좌우 반전·밝기 변화를 준 사진에서 잰 값이다. 원본 사진은 저장하거나 배포하지 않는다.</p>
+<div class="wrap"><table class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th>방법</th>
+      <th>학습한 가중치 수</th>
+      <th>원본 정확도</th>
+      <th>원본 macro-F1</th>
+      <th>변형 정확도</th>
+      <th>변형 macro-F1</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>영역별 색상 히스토그램 + 로지스틱 회귀(기준선)</td>
+      <td>730</td>
+      <td>93%</td>
+      <td>0.930</td>
+      <td>46%</td>
+      <td>0.446</td>
+    </tr>
+    <tr>
+      <td>직접 학습한 3층 CNN (64×64)</td>
+      <td>56,842</td>
+      <td>100%</td>
+      <td>0.997</td>
+      <td>58%</td>
+      <td>0.572</td>
+    </tr>
+    <tr>
+      <td>사전학습 CNN 전이학습 (ResNet-18, 얼림 + 선형 분류기)</td>
+      <td>5,130</td>
+      <td>83%</td>
+      <td>0.847</td>
+      <td>55%</td>
+      <td>0.519</td>
+    </tr>
+    <tr>
+      <td>사전학습 ViT 전이학습 (ViT-Tiny, 얼림 + 선형 분류기)</td>
+      <td>1,930</td>
+      <td>95%</td>
+      <td>0.949</td>
+      <td>55%</td>
+      <td>0.480</td>
+    </tr>
+    <tr>
+      <td>사전학습 ViT + 변형 증강 학습 (ViT-Tiny, 최종 채택)</td>
+      <td>1,930</td>
+      <td>95%</td>
+      <td>0.950</td>
+      <td>82%</td>
+      <td>0.827</td>
     </tr>
   </tbody>
 </table></div>
@@ -7065,6 +7363,7 @@ figure svg { width: 100%; height: auto; }
 <li>구단 승패: 한국어 위키백과 시즌 문서(CC BY-SA 4.0)</li>
 <li>구단 타격·투구 합계: Kaggle의 mattop KBO 구단 타격·투구 데이터셋(CC0), netsong KBO Player Stats 1982–2026(CC BY-NC-SA 4.0)</li>
 <li>WAR, wOBA, Marcel 공식: FanGraphs, Tom Tango</li>
+<li>규정·기록류 검색과 유니폼 시각 특징 학습: KBO 공식 규정집·가이드북·레코드북·연감 PDF(로컬에서만 읽으며 원문과 사진은 저장소·보고서에 싣지 않음)</li>
 </ul>
 <p class="note">각 출처의 라이선스 조건을 따르며 상업적으로 쓰지 않는다. 코드: <a href="https://github.com/hj0304/YAIO">github.com/hj0304/YAIO</a></p>
 </section>

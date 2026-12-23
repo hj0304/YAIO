@@ -15,6 +15,7 @@ TEAM_ALIASES = {
 }
 _cache: dict[str, tuple[float, pd.DataFrame]] = {}
 _rules = None
+_records = None
 
 
 def _table(name: str) -> pd.DataFrame:
@@ -166,7 +167,7 @@ def _weighted(table: pd.DataFrame, column: str, weight: str) -> float:
 
 
 def model_scorecard() -> dict:
-    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 가치 지표, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수), 그리고 판정 사후 검증(오버페이·적정·염가 등 판정별 계약 기간에 실제로 WAR 1당 치른 금액)을 물을 때 쓴다."""
+    """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 가치 지표, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수, 기록류 문서 검색, 선수·유니폼 시각 인식), 그리고 판정 사후 검증(오버페이·적정·염가 등 판정별 계약 기간에 실제로 WAR 1당 치른 금액)을 물을 때 쓴다."""
     fa, projection, ranks = _table("fa_report"), _table("projection_report"), _table("standings_report")
     span = f"{int(fa.fa_year.min())}~{int(fa.fa_year.max())} 시장 {int(fa.contracts.sum())}건"
     out = {
@@ -219,6 +220,18 @@ def model_scorecard() -> dict:
         out["루머 트래커 계약 가능성 지수(지수가 가장 높은 구단이 실제 계약한 구단인 비율)"] = {
             "검증": f"계약 전에 나온 기사가 있는 과거 FA {int(row.players)}명(이적 {int(row.moved)}명). 표본이 작아 참고만 한다",
             "지수": _pct(row[f"index_{PRIOR:g}"]), "팀 핏만": _pct(row.fit), "기준선(원 소속구단 잔류)": _pct(row.stay_baseline),
+        }
+    if (DIR / "records_report.csv").exists():
+        report = _table("records_report")
+        out["기록류 문서 검색(가이드북·레코드북·연감 30문제, 정답 조각이 상위 후보에 든 비율)"] = {
+            row.method: {"1위": _pct(row.top1), "상위 5개": _pct(row.top5), "MRR": _num(row.mrr, 3)}
+            for row in report.itertuples()
+        }
+    if (DIR / "vision_report.csv").exists():
+        report = _table("vision_report")
+        out["선수·유니폼 시각 인식(10개 구단 5겹 교차 검증)"] = {
+            row.label: {"원본 정확도": _pct(row.cv_acc), "변형 정확도": _pct(row.perturbed_acc), "원본 macro-F1": _num(row.cv_f1, 3)}
+            for row in report.itertuples()
         }
     return out
 
@@ -336,4 +349,69 @@ def rumor_tracker(player: str | None = None) -> dict:
                     "제목만 보므로 함께 나왔다고 협상 중이라는 뜻은 아니다. 지수가 과거에 얼마나 맞았는지는 모델 성적표(model_scorecard)에 있다."}
 
 
-TOOLS = [fa_contract, fa_market, standings, model_scorecard, destination, compensation, player_value, search_rules, rumor_grade, rumor_tracker]
+def search_records(query: str, team: str | None = None, number: str | None = None) -> dict:
+    """KBO 가이드북·레코드북·연감 3권에서 2026 선수단 등번호(배번)·코칭스태프·출신교·프로필, 역대 외국인선수, KBO 역대 통산·최초·최고 기록, 2025 시즌 구단 회고·수상자(MVP·골든글러브·수비상)·과거 연도별 관중 기록을 찾는다. 미래 시즌 관중 수나 미래 우승팀 예측은 없다.
+
+    query: 찾을 내용(예: 통산 최고 탈삼진율, 2025 KBO MVP, 함덕주 출신 고등학교). team: 특정 구단 배번부를 볼 때 구단 이름(선택). number: 등번호 숫자(선택, 예: 27).
+    """
+    global _records
+    if _records is None:
+        from .records import Records
+        _records = Records()
+    found = _records.search(query, team=team, number=number)
+    if not found["배번부"] and not found["기록"]:
+        return {"결과": "기록류 PDF(가이드북·레코드북·연감)가 data/raw/rules에 없어 검색할 수 없다."}
+    return {"출처": "KBO 가이드북·레코드북·연감(2026년판)", **found,
+            "설명": "2026년판 가이드북·레코드북·연감에서 찾은 과거 기록과 2026 등록 배번부다. 미래 시즌 관중 수나 미래 우승팀 예측은 제공하지 않는다."}
+
+
+def press_accuracy(press: str | None = None) -> dict:
+    """언론사·매체별 FA 루머 보도 성향(공식 발표·당사자발·기자 관측·단순 언급 기사 비중)과 계약 전 구단 언급 적중률, 신뢰 등급별 행선지 적중률을 본다. 어떤 언론사가 당사자발 보도를 많이 쓰는지, 당사자발 보도와 기자 관측의 실제 행선지 적중률이 얼마나 다른지 물을 때 쓴다.
+
+    press: 언론사 이름(예: 스포츠조선, OSEN). 비우면 집계된 언론사 전체와 신뢰 등급별 적중률을 함께 본다.
+    """
+    if not (DIR / "press_report.csv").exists():
+        return {"결과": "언론사·등급별 루머 적중률 표가 없다. python -m yaio.pipeline을 먼저 실행한다."}
+    from .rumors import NAMES
+    report = _table("press_report")
+    grades = _table("press_grade_report") if (DIR / "press_grade_report.csv").exists() else pd.DataFrame()
+    if press:
+        wanted = press.strip().lower()
+        rows = report[report["press"].astype(str).str.lower().str.contains(wanted, regex=False)]
+        if rows.empty:
+            known = ", ".join(report["press"].astype(str).tolist())
+            return {"결과": f"'{press}' 언론사 집계가 없다(최소 기사 수 기준 이상 매체: {known or '없음'})."}
+    else:
+        rows = report
+    out = {"출처": "YAIO 언론사·등급별 루머 적중률 분석"}
+    if len(grades):
+        out["신뢰 등급별 계약 전 구단 언급 적중률"] = [{
+            "등급": NAMES.get(row.label, row.label),
+            "구단 언급 수": int(row.claims),
+            "적중 수": int(row.hits),
+            "적중률": _pct(row.hit_rate),
+            "이적 선수 언급 수": int(row.moved_claims),
+            **({"이적 적중률": _pct(row.moved_hit_rate)} if pd.notna(row.moved_hit_rate) else {}),
+        } for row in grades.itertuples()]
+    out["언론사별 보도 성향과 적중률"] = [{
+        "언론사": row.press,
+        "전체 기사": int(row.articles),
+        "공식 발표": int(row.official),
+        "당사자발": int(row.sourced),
+        "기자 관측": int(row.speculation),
+        "단순 언급": int(row.mention),
+        **({"루머 중 당사자발 비중": _pct(row.sourced_share)} if pd.notna(row.sourced_share) else {}),
+        **({"계약 전 구단 언급": int(row.claims), "언급 적중률": _pct(row.hit_rate)} if pd.notna(row.claims) and row.claims > 0 else {}),
+    } for row in rows.itertuples()]
+    if (DIR / "reporter_report.csv").exists() and not press:
+        rep = _table("reporter_report")
+        if len(rep):
+            out["제목 기명 기자·칼럼 적중률"] = [{
+                "기자": row.reporter, "구단 언급 수": int(row.claims), "적중 수": int(row.hits), "적중률": _pct(row.hit_rate),
+            } for row in rep.itertuples()]
+    out["설명"] = ("계약 발표 전 120일 안에 선수와 구단이 한 제목에 함께 나온 당사자발·기자 관측 기사에서 언급 구단이 실제 계약 구단과 일치한 비율이다. "
+                 "과거 기사 표본이 작으므로 개별 매체의 우열보다는 당사자발 보도와 기자 관측의 등급별 적중률 차이를 보는 참고치다.")
+    return out
+
+
+TOOLS = [fa_contract, fa_market, standings, model_scorecard, destination, compensation, player_value, search_rules, search_records, rumor_grade, rumor_tracker, press_accuracy]

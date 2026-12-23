@@ -12,60 +12,71 @@
 }
 * { box-sizing: border-box; }
 body { font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; line-height: 1.55; margin: 0; background: var(--surface); color: var(--ink); }
-header, main { max-width: 980px; margin: 0 auto; padding: 0 1rem; }
-header { padding-top: 1.5rem; }
+header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 1rem; }
+header { padding-top: 1.4rem; }
+footer { margin: 2.2rem auto; padding-bottom: 2rem; }
 h1 { margin: 0; font-size: 1.6rem; }
 h1 small { font-size: 0.95rem; font-weight: 400; color: var(--ink-2); margin-left: 0.5rem; }
 h2 { font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
-nav { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 1rem; border-bottom: 1px solid var(--line); }
-nav button, nav a { font: inherit; color: var(--ink-2); background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.5rem 0.8rem; cursor: pointer; text-decoration: none; }
+h3 { font-size: 1rem; margin: 1.1rem 0 0.35rem; }
+nav { display: flex; flex-wrap: wrap; gap: 0.15rem; margin-top: 0.9rem; border-bottom: 1px solid var(--line); }
+nav button, nav a { font: inherit; font-size: 0.93rem; color: var(--ink-2); background: none; border: 0; border-bottom: 3px solid transparent; padding: 0.5rem 0.65rem; cursor: pointer; text-decoration: none; white-space: nowrap; }
 nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--blue); font-weight: 600; }
 nav a { margin-left: auto; }
-form { display: flex; gap: 0.5rem; margin: 1rem 0 0.5rem; }
-input, select, textarea { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.8rem; }
-input, textarea { flex: 1; min-width: 0; }
-textarea { resize: vertical; }
-#rumor-form { align-items: flex-end; }
-button.go, .chips button { font: inherit; border-radius: 8px; cursor: pointer; }
-button.go { background: var(--blue); color: #fff; border: 0; padding: 0.6rem 1.1rem; font-weight: 600; }
-button.go:disabled { opacity: 0.5; cursor: wait; }
-.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.chips button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); padding: 0.3rem 0.7rem; font-size: 0.9rem; }
+form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.9rem 0 0.5rem; align-items: center; }
+form.stack { flex-direction: column; align-items: stretch; }
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+input, select, textarea { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.55rem 0.75rem; }
+input.grow, textarea { flex: 1; min-width: 180px; }
+input.num { width: 6.5rem; flex: none; }
+textarea { resize: vertical; width: 100%; }
+button.go, button.sub, .chips button { font: inherit; border-radius: 8px; cursor: pointer; }
+button.go { background: var(--blue); color: #fff; border: 0; padding: 0.55rem 1rem; font-weight: 600; white-space: nowrap; }
+button.sub { background: var(--panel); color: var(--ink); border: 1px solid var(--line); padding: 0.45rem 0.85rem; white-space: nowrap; }
+button.go:disabled, button.sub:disabled { opacity: 0.5; cursor: wait; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.4rem 0; }
+.chips button { background: var(--panel); color: var(--ink); border: 1px solid var(--line); padding: 0.28rem 0.68rem; font-size: 0.88rem; }
+.chips button.active { border-color: var(--blue); color: var(--blue); font-weight: 600; }
 .turn { border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; margin-top: 1rem; }
 .turn .q { font-weight: 600; }
 .turn .a { margin: 0.5rem 0; white-space: pre-wrap; }
 .warn { color: var(--red); font-size: 0.9rem; }
-.note { color: var(--ink-2); font-size: 0.9rem; }
+.ok { color: var(--blue); font-size: 0.9rem; }
+.note { color: var(--ink-2); font-size: 0.9rem; margin: 0.35rem 0; }
 details { margin-top: 0.4rem; }
 summary { cursor: pointer; color: var(--ink-2); font-size: 0.9rem; }
 .wrap { overflow-x: auto; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; width: 100%; margin: 0.5rem 0; }
 th, td { padding: 0.35rem 0.6rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
-th { color: var(--ink-2); font-weight: 600; font-size: 0.9rem; white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; font-size: 0.9rem; }
 tr.pick { cursor: pointer; }
 tr.pick:hover { background: var(--panel); }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.5rem 0; }
 dt { color: var(--ink-2); }
 dd { margin: 0; }
-.badge { display: inline-block; border-radius: 999px; padding: 0 0.6rem; font-size: 0.85rem; font-weight: 600; color: #fff; background: var(--ink-2); }
+.badge { display: inline-block; border-radius: 999px; padding: 0 0.6rem; font-size: 0.84rem; font-weight: 600; color: #fff; background: var(--ink-2); }
 .badge.over { background: var(--red); } .badge.under { background: var(--blue); }
 .badge.lean-over { background: none; color: var(--red); border: 1px solid var(--red); }
 .badge.lean-under { background: none; color: var(--blue); border: 1px solid var(--blue); }
-.card { background: var(--panel); border-radius: 10px; padding: 0.6rem 1rem; margin: 0.75rem 0; }
-footer { max-width: 980px; margin: 2rem auto; padding: 0 1rem 2rem; }
+.card { background: var(--panel); border-radius: 10px; padding: 0.75rem 1rem; margin: 0.75rem 0; }
+.preview { max-height: 160px; max-width: 160px; border-radius: 8px; border: 1px solid var(--line); object-fit: contain; background: var(--panel); }
+.post-body { white-space: pre-wrap; margin: 0.7rem 0; }
 </style>
 </head>
 <body>
 <header>
-  <h1>YAIO<small>KBO FA 인텔리전스</small></h1>
+  <h1>YAIO<small>KBO FA 인텔리전스 · 규정/기록 · 시뮬레이터 · 비전 · 커뮤니티</small></h1>
   <nav role="tablist">
     <button role="tab" data-tab="ask" aria-selected="true">질문하기</button>
     <button role="tab" data-tab="market">FA 시장</button>
     <button role="tab" data-tab="standings">순위 예측</button>
-    <button role="tab" data-tab="destination">행선지</button>
-    <button role="tab" data-tab="compensation">보상선수</button>
-    <button role="tab" data-tab="tracker">루머 트래커</button>
-    <button role="tab" data-tab="rumors">루머 등급</button>
+    <button role="tab" data-tab="destcomp">행선지·보상</button>
+    <button role="tab" data-tab="tracker">루머·언론사</button>
+    <button role="tab" data-tab="stove">가상 스토브리그</button>
+    <button role="tab" data-tab="battle">예측 대결</button>
+    <button role="tab" data-tab="vision">선수 사진 인식</button>
+    <button role="tab" data-tab="records">기록·배번부</button>
+    <button role="tab" data-tab="community">커뮤니티</button>
     <button role="tab" data-tab="scorecard">모델 성적표</button>
     <a href="/report">전체 보고서 →</a>
   </nav>
@@ -73,37 +84,163 @@ footer { max-width: 980px; margin: 2rem auto; padding: 0 1rem 2rem; }
 <main>
   <section id="ask">
     <form id="ask-form">
-      <input id="question" maxlength="300" placeholder="FA 계약, 순위 예측, KBO 규정을 물어보세요" aria-label="질문" required>
+      <input class="grow" id="question" maxlength="300" placeholder="FA 계약, 순위 예측, KBO 규정·역대 기록, 언론사 루머 적중률을 물어보세요" aria-label="질문" required>
       <button class="go">묻기</button>
     </form>
     <div class="chips" id="chips"></div>
-    <p class="note">답의 숫자는 YAIO 모델이 계산한 결과와 KBO 규정집에서만 가져옵니다. 근거에 없는 숫자가 답에 섞이면 따로 알려 드립니다.</p>
+    <p class="note">답의 숫자는 YAIO 모델이 계산한 결과와 KBO 규정집·기록류에서만 가져옵니다. 근거에 없는 숫자가 답에 섞이면 따로 알려 드립니다.</p>
     <div id="log"></div>
   </section>
+
   <section id="market" hidden>
     <form><label>FA 시장 <select id="year" aria-label="FA 시장 연도"></select></label></form>
     <div id="market-body"></div>
   </section>
+
   <section id="standings" hidden></section>
-  <section id="destination" hidden></section>
-  <section id="compensation" hidden></section>
-  <section id="tracker" hidden></section>
-  <section id="rumors" hidden>
-    <form id="rumor-form">
-      <textarea id="titles" rows="4" placeholder="FA 기사 제목을 한 줄에 하나씩 붙여 넣으세요 (열 개까지)" aria-label="기사 제목" required></textarea>
+  <section id="destcomp" hidden></section>
+
+  <section id="tracker" hidden>
+    <div class="row" style="justify-content: space-between; margin-top: 0.8rem;">
+      <p class="note" style="margin:0;">미계약 FA 관련 헤드라인을 등급별로 가중해 팀 핏과 결합합니다.</p>
+      <button type="button" class="sub" id="fetch-rumors-btn">최신 미계약 FA 뉴스 수집</button>
+    </div>
+    <div id="fetch-rumors-msg"></div>
+    <div id="tracker-body"></div>
+    <h2>기사 제목 신뢰 등급 판별기</h2>
+    <form id="rumor-form" style="align-items: flex-end;">
+      <textarea id="titles" rows="3" placeholder="FA 기사 제목을 한 줄에 하나씩 붙여 넣으세요 (열 개까지)" aria-label="기사 제목" required></textarea>
       <button class="go">등급 매기기</button>
     </form>
-    <p class="note">스토브리그 기사 제목을 공식 발표, 당사자발 구체 보도, 기자 관측, 단순 언급 네 등급으로 나눕니다. 제목만 보고 매기며 본문은 읽지 않습니다.</p>
     <div id="rumor-body"></div>
+    <div id="press-body"></div>
   </section>
+
+  <section id="stove" hidden>
+    <h2>가상 스토브리그 시뮬레이터</h2>
+    <p class="note">FA 선수의 영입 구단과 계약 규모를 가정하면 적정가 5단계 판정, KBO 제172조 보상금·유력 보상선수 후보, 경쟁균형세(샐러리캡) 영향, 1만 회 몬테카를로 순위 변화를 한 번에 계산합니다.</p>
+    <form id="stove-add-form">
+      <label>FA 선수 <select id="stove-player"></select></label>
+      <label>계약 구단 <select id="stove-team"></select></label>
+      <label>연수 <input class="num" id="stove-years" type="number" min="1" max="10" value="4" required></label>
+      <label>총액(억) <input class="num" id="stove-total" type="number" min="0.5" max="600" step="0.5" value="50" required></label>
+      <button class="sub" type="submit">+ 시나리오에 추가</button>
+    </form>
+    <div id="stove-queue"></div>
+    <div class="row" style="margin: 0.6rem 0;">
+      <button type="button" class="go" id="stove-run-btn" disabled>시뮬레이션 실행 (1만 회)</button>
+      <button type="button" class="sub" id="stove-clear-btn" hidden>비우기</button>
+      <button type="button" class="sub" id="stove-share-btn" hidden>커뮤니티에 이 시나리오 공유 →</button>
+    </div>
+    <div id="stove-result"></div>
+  </section>
+
+  <section id="battle" hidden>
+    <h2>팬 집단지성 vs YAIO 모델 예측 대결</h2>
+    <p class="note">미계약 FA 선수의 계약 규모를 예측해 보세요. 팬 예측 중앙값이 YAIO 모델 예상과 함께 집계되며, 선수당 10명 이상 모이면 파이프라인 성적표에 공식 반영됩니다.</p>
+    <form id="battle-fa-form">
+      <label>미계약 선수 <select id="battle-player"></select></label>
+      <label>예상 연수 <input class="num" id="battle-years" type="number" min="1" max="10" value="3" required></label>
+      <label>예상 총액(억) <input class="num" id="battle-total" type="number" min="0.5" max="600" step="0.5" value="30" required></label>
+      <input id="battle-nick" maxlength="24" placeholder="닉네임" style="width:9rem;" required>
+      <button class="go">예측 제출</button>
+    </form>
+    <div id="battle-msg"></div>
+    <div id="battle-body"></div>
+  </section>
+
+  <section id="vision" hidden>
+    <h2>사진 속 KBO 선수·구단 유니폼 인식</h2>
+    <p class="note">선수 상반신·유니폼 사진을 올리면 사전학습 비전 모델(ViT-Tiny 특징 색인 + 10개 구단 유니폼 분류기 + 등번호 CNN)과 2026 배번부를 결합해 후보 선수를 찾고 YAIO 분석 카드를 연결합니다.</p>
+    <form id="vision-form">
+      <input type="file" id="vision-file" accept="image/*" required>
+      <label>모드
+        <select id="vision-mode">
+          <option value="portrait">정면 상반신·유니폼</option>
+          <option value="jersey">등번호 클로즈업</option>
+        </select>
+      </label>
+      <label>구단 힌트
+        <select id="vision-team">
+          <option value="">자동 추정</option>
+          <option>KIA</option><option>LG</option><option>KT</option><option>SSG</option><option>NC</option>
+          <option>삼성</option><option>두산</option><option>롯데</option><option>한화</option><option>키움</option>
+        </select>
+      </label>
+      <label>등번호 힌트 <input class="num" id="vision-number" placeholder="선택(예: 25)"></label>
+      <button class="go">사진 분석</button>
+    </form>
+    <div class="row" style="margin:0.5rem 0;">
+      <img id="vision-preview" class="preview" alt="미리보기" hidden>
+      <div id="vision-status" class="note"></div>
+    </div>
+    <div id="vision-result"></div>
+  </section>
+
+  <section id="records" hidden>
+    <h2>KBO 가이드북·레코드북·연감 검색 및 2026 배번부</h2>
+    <form id="records-form">
+      <input class="grow" id="records-query" placeholder="역대 기록, 수상자, 선수 출신교 검색 (비우고 구단만 고르면 전체 배번부)" aria-label="기록 검색어">
+      <select id="records-team" aria-label="구단 선택">
+        <option value="">전체 구단</option>
+        <option>LG</option><option>한화</option><option>SSG</option><option>삼성</option><option>NC</option>
+        <option>KT</option><option>롯데</option><option>KIA</option><option>두산</option><option>키움</option>
+        <option>상무</option><option>울산</option>
+      </select>
+      <input class="num" id="records-num" placeholder="등번호">
+      <button class="go">찾기</button>
+    </form>
+    <div class="chips" id="roster-chips"></div>
+    <div id="records-result"></div>
+  </section>
+
+  <section id="community" hidden>
+    <h2>KBO 커뮤니티 게시판</h2>
+    <div class="row">
+      <select id="comm-filter-cat"><option value="">전체 분류</option></select>
+      <select id="comm-filter-team"><option value="">전체 구단</option></select>
+      <input class="grow" id="comm-search" placeholder="제목·내용·작성자 검색">
+      <button type="button" class="sub" id="comm-search-btn">검색</button>
+      <button type="button" class="go" id="comm-toggle-write">글쓰기</button>
+    </div>
+    <form id="comm-write-form" class="stack card" hidden>
+      <div class="row">
+        <select id="comm-cat"></select>
+        <select id="comm-team"></select>
+        <input id="comm-author" maxlength="24" placeholder="작성자 닉네임" required style="width:10rem;">
+      </div>
+      <input id="comm-title" maxlength="120" placeholder="제목을 입력하세요" required>
+      <textarea id="comm-body" rows="4" maxlength="4000" placeholder="FA 계약 판정, 응원 구단 전력, 가상 스토브리그 시나리오를 자유롭게 이야기해 보세요" required></textarea>
+      <div id="comm-attached-note" class="ok" hidden></div>
+      <div class="row">
+        <button class="go" type="submit">등록하기</button>
+        <button class="sub" type="button" id="comm-clear-scenario" hidden>첨부 시뮬레이션 빼기</button>
+      </div>
+    </form>
+    <div id="comm-detail"></div>
+    <div id="comm-list"></div>
+  </section>
+
   <section id="scorecard" hidden></section>
 </main>
-<footer class="note">선수 기록 원본은 싣지 않고 모델이 계산한 값만 보여 줍니다. 계산 방법과 데이터 출처는 전체 보고서에 있습니다.</footer>
+<footer class="note">선수 기록·규정·사진 원본은 싣지 않고 모델이 계산한 값만 보여 줍니다. 계산 방법과 데이터 출처는 전체 보고서에 있습니다.</footer>
 <script>
 const $ = (selector) => document.querySelector(selector);
-const EXAMPLES = ["구자욱 계약은 오버페이야?", "내년에 두산은 가을야구 갈 수 있을까?", "박동원 보상선수로 누가 유력해?",
-  "제일 높은 등급 FA를 데려오면 보상이 어떻게 돼?", "적정가 모델은 얼마나 정확해?"];
+const EXAMPLES = [
+  "구자욱 계약은 오버페이야?",
+  "내년에 두산은 가을야구 갈 수 있을까?",
+  "제일 높은 등급 FA를 데려오면 보상이 어떻게 돼?",
+  "2025 시즌 KBO 정규시즌 MVP는 누구야?",
+  "당사자발 보도와 기자 관측 루머의 실제 행선지 적중률은 얼마나 달라?",
+  "적정가 모델과 비전 인식 모델은 얼마나 정확해?"
+];
 const VERDICT = {"오버페이": "over", "다소 비쌈": "lean-over", "다소 쌈": "lean-under", "염가": "under"};
+let PUBLIC_MODE = false;
+let stoveOptions = null;
+let stoveMoves = [];
+let lastSimulation = null;
+let attachedScenario = null;
+let visionDataUrl = "";
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -120,15 +257,21 @@ async function api(path, params = {}, options) {
   return body;
 }
 
+function postJson(path, payload) {
+  return api(path, {}, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)});
+}
+
 function cell(key, value) {
   if (key === "판정" && value in VERDICT) return el("span", {className: "badge " + VERDICT[value], textContent: value});
   if (key === "판정" && value === "적정") return el("span", {className: "badge", textContent: value});
   if (key === "링크" && /^https?:\/\//.test(value)) return el("a", {href: value, target: "_blank", rel: "noopener noreferrer", textContent: "기사 열기"});
+  if (typeof value === "boolean") return document.createTextNode(value ? "있음" : "");
   return render(value);
 }
 
 function table(rows, onPick) {
-  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  if (!rows || !rows.length) return el("p", {className: "note", textContent: "표시할 항목이 없습니다."});
+  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((c) => !c.endsWith("player_id"));
   const body = rows.map((row) => {
     const line = el("tr", {}, ...columns.map((column) => el("td", {}, row[column] == null ? "" : cell(column, row[column]))));
     if (onPick) { line.className = "pick"; line.tabIndex = 0; line.onclick = () => onPick(row); line.onkeydown = (event) => event.key === "Enter" && onPick(row); }
@@ -137,7 +280,6 @@ function table(rows, onPick) {
   return el("div", {className: "wrap"}, el("table", {}, el("thead", {}, el("tr", {}, ...columns.map((column) => el("th", {textContent: column})))), el("tbody", {}, ...body)));
 }
 
-// 도구 결과를 모양에 맞춰 그린다: 목록은 표, 묶음은 이름-값 목록, 나머지는 글자
 function render(value) {
   if (Array.isArray(value)) return value.length && typeof value[0] === "object" ? table(value) : document.createTextNode(value.join(", "));
   if (value && typeof value === "object") {
@@ -151,6 +293,9 @@ function evidence(step) {
   const box = el("details", {}, el("summary", {textContent: `${step.tool}(${args})`}));
   if (step.result["조문"]) {
     for (const article of step.result["조문"]) box.append(el("details", {}, el("summary", {textContent: `${article["이름"]} · ${article["쪽"]}쪽`}), el("p", {className: "note", textContent: article["본문"]})));
+  } else if (step.result["기록"]) {
+    if (step.result["배번부"]?.length) box.append(table(step.result["배번부"]));
+    for (const rec of step.result["기록"]) box.append(el("details", {}, el("summary", {textContent: `${rec["이름"]} · ${rec["쪽"]}쪽`}), el("p", {className: "note", textContent: rec["본문"]})));
   } else box.append(render(step.result));
   return box;
 }
@@ -161,7 +306,7 @@ async function ask(question) {
   $("#log").prepend(turn);
   button.disabled = true;
   try {
-    const result = await api("ask", {}, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
+    const result = await postJson("ask", {question});
     answer.className = "a";
     answer.textContent = result.answer;
     if (result.unsupported.length) turn.append(el("p", {className: "warn", textContent: `주의: 근거에서 확인되지 않은 숫자가 있습니다 (${result.unsupported.join(", ")})`}));
@@ -175,6 +320,12 @@ async function ask(question) {
 async function fill(section, build) {
   section.replaceChildren(el("p", {className: "note", textContent: "불러오는 중…"}));
   try { section.replaceChildren(...await build()); } catch (error) { section.replaceChildren(el("p", {className: "warn", textContent: error.message})); }
+}
+
+function selectTab(name) {
+  for (const tab of document.querySelectorAll("nav button")) tab.setAttribute("aria-selected", tab.dataset.tab === name);
+  for (const section of document.querySelectorAll("main > section")) section.hidden = section.id !== name;
+  LOADERS[name]?.();
 }
 
 function market(year) {
@@ -192,6 +343,88 @@ function market(year) {
   });
 }
 
+function renderStoveQueue() {
+  $("#stove-run-btn").disabled = !stoveMoves.length;
+  $("#stove-clear-btn").hidden = !stoveMoves.length;
+  if (!stoveMoves.length) { $("#stove-queue").replaceChildren(); return; }
+  const rows = stoveMoves.map((m, i) => ({"순서": i + 1, "선수": m.label, "영입 구단": m.new_team, "가정 계약": `${m.years}년 ${m.total}억`}));
+  $("#stove-queue").replaceChildren(el("p", {className: "note", textContent: "줄을 누르면 목록에서 뺍니다."}), table(rows, (r) => {
+    stoveMoves.splice(r["순서"] - 1, 1);
+    renderStoveQueue();
+  }));
+}
+
+function renderSimulationBox(sim) {
+  const parts = [
+    el("h3", {textContent: `${sim["FA 시장"]} 가상 계약 판정 및 보상`}),
+    ...sim["계약 평가"].map((d) => el("div", {className: "card"}, render(d))),
+  ];
+  if (sim["경쟁균형세 영향"]?.length) parts.push(el("h3", {textContent: "경쟁균형세(샐러리캡) 영향"}), table(sim["경쟁균형세 영향"]));
+  parts.push(el("h3", {textContent: "10개 구단 순위·승수 변화"}), table(sim["순위 변화"]), el("p", {className: "note", textContent: sim["설명"]}));
+  return el("div", {}, ...parts);
+}
+
+function renderBattleData(data) {
+  const fa = data.fa, comp = data.compensation;
+  const sel = $("#battle-player");
+  if (!sel.options.length && fa["미계약 선수 대결"]?.length) {
+    for (const p of fa["미계약 선수 대결"]) sel.append(el("option", {value: p.player_id, textContent: `${p["선수"]} (모델 ${p["YAIO 모델 예상"]})`}));
+  }
+  const parts = [
+    el("h3", {textContent: `${fa["FA 시장"]} 미계약 선수: 팬 중앙값 vs YAIO 모델`}),
+    el("p", {className: "note", textContent: fa["공식 집계 기준"]}),
+    table(fa["미계약 선수 대결"]),
+  ];
+  if (fa["누적 성적 대결"]?.length) parts.push(el("h3", {textContent: "과거 시장 누적 정확도 대결"}), table(fa["누적 성적 대결"]));
+  if (comp["사건"]?.length) {
+    parts.push(el("h3", {textContent: "보상선수 지명 팬 투표 vs 모델 확률"}));
+    for (const c of comp["사건"]) {
+      const candSel = el("select", {}, ...c["후보"].slice(0, 15).map((r) => el("option", {value: r["후보 선수"], textContent: `${r["모델 순위"]}위 ${r["후보 선수"]} (${r["모델 확률"]})`})));
+      const nickIn = el("input", {placeholder: "닉네임", maxLength: 24, required: true, style: "width:8rem;"});
+      const voteForm = el("form", {}, el("strong", {textContent: `${c["FA 선수"]} (${c["이적"]}) · 총 ${c["총 투표 수"]}표`}), candSel, nickIn, el("button", {className: "sub", textContent: "보상선수 투표"}));
+      voteForm.onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+          await postJson("battle/comp", {fa_player: c.fa_player_id, candidate: candSel.value, nickname: nickIn.value});
+          LOADERS.battle();
+        } catch (err) { $("#battle-msg").replaceChildren(el("p", {className: "warn", textContent: err.message})); }
+      };
+      parts.push(voteForm, table(c["후보"].slice(0, 10)));
+    }
+  }
+  $("#battle-body").replaceChildren(...parts);
+}
+
+async function openPostDetail(postId) {
+  await fill($("#comm-detail"), async () => {
+    const post = await api(`community/posts/${postId}`);
+    const likeBtn = el("button", {type: "button", className: "sub", textContent: `추천 👍 ${post["추천"]}`});
+    likeBtn.onclick = async () => { await postJson(`community/posts/${postId}/like`, {}); openPostDetail(postId); LOADERS.community(true); };
+    const closeBtn = el("button", {type: "button", className: "sub", textContent: "닫기", onclick: () => $("#comm-detail").replaceChildren()});
+    const cAuthor = el("input", {placeholder: "닉네임", maxLength: 24, required: true, style: "width:8rem;"});
+    const cBody = el("input", {className: "grow", placeholder: "댓글을 남겨 보세요", maxLength: 1000, required: true});
+    const cForm = el("form", {}, cAuthor, cBody, el("button", {className: "go", textContent: "댓글 등록"}));
+    cForm.onsubmit = async (ev) => {
+      ev.preventDefault();
+      await postJson(`community/posts/${postId}/comments`, {author: cAuthor.value, body: cBody.value});
+      openPostDetail(postId);
+      LOADERS.community(true);
+    };
+    const card = el("div", {className: "card"},
+      el("div", {className: "row", style: "justify-content: space-between;"},
+        el("strong", {textContent: `[${post["분류"]} · ${post["구단"]}] ${post["제목"]}`}),
+        el("div", {className: "row"}, likeBtn, closeBtn)),
+      el("p", {className: "note", textContent: `작성자: ${post["작성자"]} · ${post["작성일"]}`}),
+      el("div", {className: "post-body", textContent: post["본문"]})
+    );
+    if (post["시뮬레이션"]) {
+      card.append(el("details", {open: true}, el("summary", {textContent: "첨부된 가상 스토브리그 시뮬레이션 결과"}), renderSimulationBox(post["시뮬레이션"])));
+    }
+    card.append(el("h3", {textContent: `댓글 (${post["댓글"].length})`}), post["댓글"].length ? table(post["댓글"]) : el("p", {className: "note", textContent: "첫 댓글을 남겨 보세요."}), cForm);
+    return [card];
+  });
+}
+
 const LOADERS = {
   market: async () => {
     if ($("#year").options.length) return;
@@ -203,45 +436,121 @@ const LOADERS = {
     const data = await api("standings");
     return [el("h2", {textContent: `${data["시즌"]} 시즌 순위 예측`}), el("p", {className: "note", textContent: data["설명"]}), table(data["구단"])];
   }),
-  destination: () => fill($("#destination"), async () => {
-    const data = await api("destination");
-    if (data["결과"]) return [el("p", {className: "note", textContent: data["결과"]})];
-    const rows = data["선수"].map((item) => ({"선수": item["선수"], "원 소속구단": item["원 소속구단"], "남을 확률": item["원 소속구단에 남을 확률"],
-      "옮긴다면 갈 구단": item["옮긴다면 갈 구단(확률순)"].map((team) => `${team["구단"]} ${team["확률"]}`).join(", ")}));
-    return [el("h2", {textContent: `${data["선수"][0]["FA 시장"]} 시장 미계약 선수의 행선지`}), table(rows), el("p", {className: "note", textContent: data["설명"]})];
+  destcomp: () => fill($("#destcomp"), async () => {
+    const [dest, comp] = await Promise.all([api("destination"), api("compensation")]);
+    const parts = [];
+    if (dest["결과"]) parts.push(el("h2", {textContent: "미계약 FA 행선지 예측"}), el("p", {className: "note", textContent: dest["결과"]}));
+    else {
+      const rows = dest["선수"].map((item) => ({"선수": item["선수"], "원 소속구단": item["원 소속구단"], "남을 확률": item["원 소속구단에 남을 확률"],
+        "옮긴다면 갈 구단": item["옮긴다면 갈 구단(확률순)"].map((team) => `${team["구단"]} ${team["확률"]}`).join(", ")}));
+      parts.push(el("h2", {textContent: `${dest["선수"][0]["FA 시장"]} 시장 미계약 선수의 행선지`}), table(rows), el("p", {className: "note", textContent: dest["설명"]}));
+    }
+    if (comp["결과"]) parts.push(el("h2", {textContent: "보상선수 예측"}), el("p", {className: "note", textContent: comp["결과"]}));
+    else {
+      parts.push(...comp["사건"].flatMap((item) => [el("h2", {textContent: `${item["FA 선수"]} (${item["이적"]}) 보상선수 후보`}),
+        el("p", {className: "note", textContent: `보호선수 ${item["보호선수 수"]}명 밖에서 한 명을 고릅니다.`}), table(item["후보(확률순)"])]), el("p", {className: "note", textContent: comp["설명"]}));
+    }
+    return parts;
   }),
-  tracker: () => fill($("#tracker"), async () => {
-    const data = await api("rumor_tracker");
-    if (data["결과"]) return [el("p", {className: "note", textContent: data["결과"]})];
-    const detail = el("div");
-    const pick = (row) => fill(detail, async () => {
-      const mine = (await api("rumor_tracker", {player: row["선수"]}))["선수"][0];
-      return [el("h2", {textContent: `${mine["선수"]} 구단별 지수와 최근 기사`}), table(mine["계약 가능성 지수(높은 순)"]),
-        mine["최근 기사"].length ? table(mine["최근 기사"]) : el("p", {className: "note", textContent: "모아 둔 기사가 없습니다."})];
+  tracker: () => {
+    $("#fetch-rumors-btn").hidden = PUBLIC_MODE;
+    fill($("#tracker-body"), async () => {
+      const data = await api("rumor_tracker");
+      if (data["결과"]) return [el("p", {className: "note", textContent: data["결과"]})];
+      const detail = el("div");
+      const pick = (row) => fill(detail, async () => {
+        const mine = (await api("rumor_tracker", {player: row["선수"]}))["선수"][0];
+        const items = [el("h3", {textContent: `${mine["선수"]} 구단별 지수와 최근 기사`}), table(mine["계약 가능성 지수(높은 순)"])];
+        if (mine["최근 기사"]) items.push(mine["최근 기사"].length ? table(mine["최근 기사"]) : el("p", {className: "note", textContent: "모아 둔 기사가 없습니다."}));
+        return items;
+      });
+      const rows = data["선수"].map((item) => ({"선수": item["선수"], "원 소속구단": item["원 소속구단"], "기사 수": item["기사 수"],
+        "지수가 높은 구단": item["계약 가능성 지수(높은 순)"].map((team) => `${team["구단"]} ${team["지수"]}`).join(", ")}));
+      return [el("h2", {textContent: `미계약 선수 루머 트래커 (${data["기준일"]} 기준)`}), el("p", {className: "note", textContent: "선수를 누르면 구단별 지수와 최근 기사가 나옵니다."}),
+        table(rows, pick), detail, el("p", {className: "note", textContent: data["설명"]})];
     });
-    const rows = data["선수"].map((item) => ({"선수": item["선수"], "원 소속구단": item["원 소속구단"], "기사 수": item["기사 수"],
-      "지수가 높은 구단": item["계약 가능성 지수(높은 순)"].map((team) => `${team["구단"]} ${team["지수"]}`).join(", ")}));
-    return [el("h2", {textContent: `미계약 선수 루머 트래커 (${data["기준일"]} 기준)`}), el("p", {className: "note", textContent: "선수를 누르면 구단별 지수와 최근 기사가 나옵니다."}),
-      table(rows, pick), detail, el("p", {className: "note", textContent: data["설명"]})];
-  }),
-  compensation: () => fill($("#compensation"), async () => {
-    const data = await api("compensation");
-    if (data["결과"]) return [el("p", {className: "note", textContent: data["결과"]})];
-    return [...data["사건"].flatMap((item) => [el("h2", {textContent: `${item["FA 선수"]} (${item["이적"]}) 보상선수 후보`}),
-      el("p", {className: "note", textContent: `보호선수 ${item["보호선수 수"]}명 밖에서 한 명을 고릅니다.`}), table(item["후보(확률순)"])]), el("p", {className: "note", textContent: data["설명"]})];
-  }),
+    fill($("#press-body"), async () => {
+      const pr = await api("press_accuracy");
+      if (pr["결과"]) return [el("p", {className: "note", textContent: pr["결과"]})];
+      const out = [el("h2", {textContent: "신뢰 등급·언론사별 보도 성향과 적중률"})];
+      if (pr["신뢰 등급별 계약 전 구단 언급 적중률"]) out.push(table(pr["신뢰 등급별 계약 전 구단 언급 적중률"]));
+      if (pr["언론사별 보도 성향과 적중률"]) out.push(table(pr["언론사별 보도 성향과 적중률"]));
+      out.push(el("p", {className: "note", textContent: pr["설명"]}));
+      return out;
+    });
+  },
+  stove: async () => {
+    if (stoveOptions) return;
+    try {
+      stoveOptions = await api("stove/options");
+      const pSel = $("#stove-player"), tSel = $("#stove-team");
+      for (const p of stoveOptions["선수"]) {
+        pSel.append(el("option", {value: p.player_id, textContent: `[${p["상태"]}] ${p["선수"]} (${p["원 소속구단"]} · ${p["등급"] || "등급없음"} · WAR ${p["예측 WAR"]})`}));
+      }
+      for (const t of stoveOptions["구단"]) tSel.append(el("option", {value: t, textContent: t}));
+      const syncDefaults = () => {
+        const found = stoveOptions["선수"].find((x) => x.player_id === pSel.value);
+        if (!found) return;
+        $("#stove-years").value = found["기본 연수"];
+        $("#stove-total").value = found["기본 총액"];
+        tSel.value = found["현재 구단"] || found["원 소속구단"];
+      };
+      pSel.onchange = syncDefaults;
+      syncDefaults();
+    } catch (err) {
+      $("#stove-result").replaceChildren(el("p", {className: "warn", textContent: err.message}));
+    }
+  },
+  battle: async () => {
+    try { renderBattleData(await api("battle")); }
+    catch (err) { $("#battle-body").replaceChildren(el("p", {className: "warn", textContent: err.message})); }
+  },
+  records: () => {
+    if (!$("#roster-chips").children.length) {
+      for (const club of ["LG", "한화", "SSG", "삼성", "NC", "KT", "롯데", "KIA", "두산", "키움"]) {
+        $("#roster-chips").append(el("button", {type: "button", textContent: `${club} 2026 배번부`, onclick: () => {
+          $("#records-team").value = club;
+          $("#records-query").value = "";
+          $("#records-num").value = "";
+          $("#records-form").requestSubmit();
+        }}));
+      }
+    }
+  },
+  community: async (keepDetail = false) => {
+    if (!keepDetail) $("#comm-detail").replaceChildren();
+    await fill($("#comm-list"), async () => {
+      const data = await api("community/posts", {category: $("#comm-filter-cat").value, team: $("#comm-filter-team").value, q: $("#comm-search").value});
+      if ($("#comm-filter-cat").options.length <= 1) {
+        for (const c of data["분류 목록"]) { $("#comm-filter-cat").append(el("option", {value: c, textContent: c})); $("#comm-cat").append(el("option", {value: c, textContent: c})); }
+        for (const t of data["구단 목록"]) { if (t !== "전체") $("#comm-filter-team").append(el("option", {value: t, textContent: t})); $("#comm-team").append(el("option", {value: t, textContent: t})); }
+      }
+      if (!data["게시글"].length) return [el("p", {className: "note", textContent: "아직 등록된 게시글이 없습니다. 첫 글을 남겨 보세요!"})];
+      return [el("p", {className: "note", textContent: "글을 누르면 본문과 첨부된 시뮬레이션, 댓글을 볼 수 있습니다."}), table(data["게시글"], (row) => openPostDetail(row["번호"]))];
+    });
+  },
   scorecard: () => fill($("#scorecard"), async () => {
     const data = await api("model_scorecard");
     return Object.entries(data).filter(([key]) => key !== "출처").flatMap(([key, value]) => [el("h2", {textContent: key}), render(value)]);
   }),
 };
 
-for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => {
-  for (const other of document.querySelectorAll("nav button")) other.setAttribute("aria-selected", other === tab);
-  for (const section of document.querySelectorAll("main > section")) section.hidden = section.id !== tab.dataset.tab;
-  LOADERS[tab.dataset.tab]?.();
-};
+for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => selectTab(tab.dataset.tab);
 $("#year").onchange = (event) => market(event.target.value);
+
+$("#fetch-rumors-btn").onclick = async () => {
+  const btn = $("#fetch-rumors-btn");
+  btn.disabled = true;
+  $("#fetch-rumors-msg").replaceChildren(el("p", {className: "note", textContent: "미계약 FA 최신 뉴스를 검색하는 중…"}));
+  try {
+    const res = await postJson("rumors/fetch", {limit: 10, per_player: 5});
+    $("#fetch-rumors-msg").replaceChildren(el("p", {className: "ok", textContent: `수집 완료(${res.source}): 대상 ${res.players}명 · 신규 ${res.added}건 추가 (누적 ${res.total}건)`}));
+    LOADERS.tracker();
+  } catch (err) {
+    $("#fetch-rumors-msg").replaceChildren(el("p", {className: "warn", textContent: err.message}));
+  } finally { btn.disabled = false; }
+};
+
 $("#rumor-form").onsubmit = (event) => {
   event.preventDefault();
   const title = $("#titles").value.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 10).join("\n");
@@ -250,8 +559,140 @@ $("#rumor-form").onsubmit = (event) => {
     return [table(data["기사"]), el("p", {className: "note", textContent: `분류 방법: ${data["방법"]}. ${data["설명"]}`})];
   });
 };
+
+$("#stove-add-form").onsubmit = (ev) => {
+  ev.preventDefault();
+  if (!stoveOptions) return;
+  const pid = $("#stove-player").value;
+  const info = stoveOptions["선수"].find((x) => x.player_id === pid);
+  const existing = stoveMoves.findIndex((x) => x.player === pid);
+  const entry = {player: pid, label: info ? info["선수"] : pid, new_team: $("#stove-team").value, years: Number($("#stove-years").value), total: Number($("#stove-total").value)};
+  if (existing >= 0) stoveMoves[existing] = entry; else stoveMoves.push(entry);
+  renderStoveQueue();
+};
+
+$("#stove-clear-btn").onclick = () => { stoveMoves = []; lastSimulation = null; $("#stove-share-btn").hidden = true; renderStoveQueue(); $("#stove-result").replaceChildren(); };
+
+$("#stove-run-btn").onclick = async () => {
+  const btn = $("#stove-run-btn");
+  btn.disabled = true;
+  $("#stove-result").replaceChildren(el("p", {className: "note", textContent: "1만 회 시즌 시뮬레이션과 보상선수를 계산하는 중…"}));
+  try {
+    lastSimulation = await postJson("stove/simulate", {moves: stoveMoves.map(({player, new_team, years, total}) => ({player, new_team, years, total})), n_sims: 10000});
+    $("#stove-result").replaceChildren(renderSimulationBox(lastSimulation));
+    $("#stove-share-btn").hidden = false;
+  } catch (err) {
+    $("#stove-result").replaceChildren(el("p", {className: "warn", textContent: err.message}));
+  } finally { btn.disabled = false; }
+};
+
+$("#stove-share-btn").onclick = async () => {
+  if (!lastSimulation) return;
+  attachedScenario = lastSimulation;
+  selectTab("community");
+  await LOADERS.community();
+  $("#comm-write-form").hidden = false;
+  $("#comm-cat").value = "가상 스토브리그 공유";
+  const summary = lastSimulation["계약 평가"].map((d) => `${d["선수"]}(${d["이동"]}, ${d["가정 계약"]} → ${d["판정"]})`).join(", ");
+  $("#comm-title").value = `[가상 스토브리그] ${summary}`.slice(0, 115);
+  $("#comm-attached-note").textContent = `첨부됨: 가상 계약 ${lastSimulation["계약 평가"].length}건 시뮬레이션 결과`;
+  $("#comm-attached-note").hidden = false;
+  $("#comm-clear-scenario").hidden = false;
+};
+
+$("#battle-fa-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  try {
+    const updated = await postJson("battle/fa", {
+      player: $("#battle-player").value, years: Number($("#battle-years").value),
+      total: Number($("#battle-total").value), nickname: $("#battle-nick").value,
+    });
+    $("#battle-msg").replaceChildren(el("p", {className: "ok", textContent: "예측이 반영되었습니다!"}));
+    const full = await api("battle");
+    full.fa = updated;
+    renderBattleData(full);
+  } catch (err) {
+    $("#battle-msg").replaceChildren(el("p", {className: "warn", textContent: err.message}));
+  }
+};
+
+$("#vision-file").onchange = (ev) => {
+  const file = ev.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 512 / Math.max(img.width, img.height));
+      const canvas = Object.assign(document.createElement("canvas"), {width: Math.max(1, Math.round(img.width * scale)), height: Math.max(1, Math.round(img.height * scale))});
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      visionDataUrl = canvas.toDataURL("image/jpeg", 0.9);
+      $("#vision-preview").src = visionDataUrl;
+      $("#vision-preview").hidden = false;
+      $("#vision-status").textContent = `${file.name} (${canvas.width}×${canvas.height}px 변환 완료)`;
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+};
+
+$("#vision-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (!visionDataUrl) return;
+  await fill($("#vision-result"), async () => {
+    const res = await postJson("vision/identify", {
+      image_base64: visionDataUrl, mode: $("#vision-mode").value,
+      team_hint: $("#vision-team").value || null, back_number: $("#vision-number").value || null,
+    });
+    if (res["결과"]) return [el("p", {className: "note", textContent: res["결과"]})];
+    const parts = [el("h3", {textContent: "유니폼 구단 추정"}), table(res["유니폼 구단 예측"])];
+    if (res["등번호 CNN 추정"]) parts.push(el("h3", {textContent: "등번호 CNN 추정"}), table(res["등번호 CNN 추정"]));
+    parts.push(el("h3", {textContent: "후보 선수"}), table(res["후보 선수"]));
+    if (res["1순위 선수 YAIO 분석"]) parts.push(el("h3", {textContent: "1순위 선수 YAIO 기록·FA 분석"}), el("div", {className: "card"}, render(res["1순위 선수 YAIO 분석"])));
+    parts.push(el("p", {className: "note", textContent: res["설명"]}));
+    return parts;
+  });
+};
+
+$("#records-form").onsubmit = (ev) => {
+  ev.preventDefault();
+  fill($("#records-result"), async () => {
+    const res = await api("search_records", {query: $("#records-query").value, team: $("#records-team").value, number: $("#records-num").value});
+    if (res["결과"]) return [el("p", {className: "note", textContent: res["결과"]})];
+    const parts = [];
+    if (res["배번부"]?.length) parts.push(el("h3", {textContent: `2026 등록 배번부 (${res["배번부"].length}명)`}), table(res["배번부"]));
+    if (res["기록"]?.length) {
+      parts.push(el("h3", {textContent: "가이드북·레코드북·연감 검색 결과"}),
+        ...res["기록"].map((r, i) => el("details", {open: i < 2}, el("summary", {textContent: `${r["이름"]} · ${r["쪽"]}쪽`}), el("p", {className: "note", style: "white-space: pre-wrap;", textContent: r["본문"]}))));
+    }
+    if (!parts.length) parts.push(el("p", {className: "note", textContent: "일치하는 배번이나 기록을 찾지 못했습니다."}));
+    parts.push(el("p", {className: "note", textContent: res["설명"]}));
+    return parts;
+  });
+};
+
+$("#comm-toggle-write").onclick = () => { $("#comm-write-form").hidden = !$("#comm-write-form").hidden; };
+$("#comm-search-btn").onclick = () => LOADERS.community();
+$("#comm-filter-cat").onchange = () => LOADERS.community();
+$("#comm-filter-team").onchange = () => LOADERS.community();
+$("#comm-clear-scenario").onclick = () => { attachedScenario = null; $("#comm-attached-note").hidden = true; $("#comm-clear-scenario").hidden = true; };
+
+$("#comm-write-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const created = await postJson("community/posts", {
+    category: $("#comm-cat").value, team: $("#comm-team").value, author: $("#comm-author").value,
+    title: $("#comm-title").value, body: $("#comm-body").value, scenario: attachedScenario,
+  });
+  $("#comm-title").value = ""; $("#comm-body").value = "";
+  attachedScenario = null; $("#comm-attached-note").hidden = true; $("#comm-clear-scenario").hidden = true;
+  $("#comm-write-form").hidden = true;
+  await LOADERS.community(true);
+  openPostDetail(created["번호"]);
+};
+
 $("#ask-form").onsubmit = (event) => { event.preventDefault(); const input = $("#question"); if (input.value.trim()) ask(input.value.trim()); input.value = ""; };
 for (const example of EXAMPLES) $("#chips").append(el("button", {type: "button", textContent: example, onclick: () => ask(example)}));
+api("health").then((h) => { PUBLIC_MODE = Boolean(h.public_mode); }).catch(() => {});
 </script>
 </body>
 </html>
