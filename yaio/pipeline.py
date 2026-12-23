@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import compensation, destination, tracker
+from . import compensation, destination, press, tracker
 from .crowd import consensus, scorecard
 from .data import RAW_DIR, load
 from .fa_price import backtest, build_features, price_unsigned, realized_value
@@ -62,13 +62,17 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
         results.update(compensation.run(data_dir))
         results.update(destination.run(data_dir))
         results.update(tracker.run(results["destination_fit"], data_dir))
+    results.update(press.run(data_dir, graded_tracked=results.get("rumor_articles")))
+    if (Path(data_dir) / "rules" / "2026_가이드북.pdf").exists():
+        from . import records
+        results["roster_2026"] = records.extract_roster(Path(data_dir) / "rules")
     return results
 
 
 def saved_evaluations(output_dir=OUTPUT_DIR) -> dict[str, pd.DataFrame]:
-    """실험 스크립트가 따로 저장해 둔 평가 표(루머 분류기 비교, 루머 지수 검증, 공개 WAR과의 비교, Agent 평가). 있으면 보고서에 싣는다."""
+    """실험 스크립트가 따로 저장해 둔 평가 표(루머 분류기 비교, 루머 지수 검증, 공개 WAR과의 비교, 기록류 검색, Agent 평가). 있으면 보고서에 싣는다."""
     found = {}
-    for name in ("rumor_report", "rumor_index_report", "war_reference_report"):
+    for name in ("rumor_report", "rumor_index_report", "war_reference_report", "records_report", "vision_report"):
         if (Path(output_dir) / f"{name}.csv").exists():
             found[name] = pd.read_csv(Path(output_dir) / f"{name}.csv")
     runs = [pd.read_csv(path).assign(run=path.stem.removeprefix("agent_eval_")) for path in sorted(Path(output_dir).glob("agent_eval_*.csv"))]

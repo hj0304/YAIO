@@ -22,6 +22,9 @@
 | `team_seasons.csv`의 경기, 승, 패, 무 | 위키백과 시즌 문서의 순위표 |
 | 보상선수 예측과 행선지 예측의 구단별 선수 명단과 시즌 기록 | Kaggle의 KBO Player Stats 1982–2026(netsong, CC BY-NC-SA 4.0). `data/raw/kaggle_netsong/`에 둔다 |
 | `rumors/labeled.csv` | 웹 검색 결과에 나온 FA 기사의 제목과 주소. 본문은 열거나 저장하지 않았다 |
+| `rumors/tracked.csv` | 네이버 뉴스 검색 OpenAPI 또는 구글 뉴스 RSS 검색 결과에서 모은 미계약 FA 기사 제목·날짜·언론사·주소(`yaio/rumor_fetch.py`). 본문은 열거나 저장하지 않는다 |
+| `rules/*.pdf` | KBO 공식 자료실에서 내려받은 규정 3권(야구규약·리그규정·공식 야구규칙)과 기록류 3권(가이드북·레코드북·연감). 로컬에서만 읽으며 원문과 사진은 저장소·보고서에 올리지 않는다 |
+| `community.db` | 웹 화면의 예측 대결(FA 계약 예측·보상선수 팬 투표)과 커뮤니티 게시판 저장소(SQLite). 팬 FA 예측은 `crowd_predictions.csv`와 자동 동기화된다 |
 | `team_seasons.csv`의 타격, 투구 합계 (2008~2020) | Kaggle의 KBO 구단 타격·투구 데이터셋(mattop, 1982~2021, CC0) |
 | `team_seasons.csv`의 타격, 투구 합계 (2021~2023) | 선수별 시즌 기록을 구단별로 더한 값. Kaggle의 KBO Player Stats 1982–2026(netsong, CC BY-NC-SA 4.0)과 선수별 시즌 기록 파일(1982~2025)을 함께 썼다 |
 | `team_seasons.csv`의 타격, 투구 합계 (2024~2026) | KBO 기록실의 팀 기록 화면을 보고 옮겨 적었다 |
@@ -263,9 +266,9 @@ FA 기사 제목 하나가 한 줄이다. 루머 신뢰 등급 분류(`yaio/rumo
 | `title` | 기사 제목 그대로. 본문과 요약은 적지 않는다 |
 | `url` | 기사 주소 |
 
-- 지금은 웹 검색으로 찾은 제목을 옮겨 적는다. 뉴스 검색 API 키를 받으면 날짜가 함께 오는 검색 결과로 바꾼다.
+- `python -m yaio.rumor_fetch`를 실행하면 `NAVER_CLIENT_ID`와 `NAVER_CLIENT_SECRET`이 있을 때 네이버 뉴스 검색 공식 OpenAPI로, 없을 때 구글 뉴스 RSS로 미계약 FA의 최근 기사 제목·날짜·언론사·주소만 가져와 중복 없이 덧붙인다. 기사 본문은 요청하거나 저장하지 않는다.
 - 선수가 계약하면 `fa_contracts.csv`를 고친다. 그 선수는 미계약 목록에서 빠지므로 트래커에도 나오지 않는다.
-- 과거 기사로 지수를 검증한 실험은 `experiments/rumor_index.py`다. `labeled.csv`에는 날짜가 없어서 주소에 든 날짜와 일련번호로 날짜를 정한 기사만 쓴다.
+- 과거 기사로 지수를 검증한 실험은 `experiments/rumor_index.py`이고, 언론사·등급별 보도 성향과 계약 전 구단 언급 적중률 집계는 `yaio/press.py`다. `labeled.csv`에는 날짜가 없어서 주소에 든 날짜와 일련번호로 날짜를 정한 기사만 쓴다.
 
 ## 복사한 표로 입력하기
 

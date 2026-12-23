@@ -85,7 +85,7 @@ def build(model=None, functions=tools.TOOLS, rules_top: int | None = None):
         results = []
         for call in state["messages"][-1].tool_calls:
             args = dict(call["args"])
-            if call["name"] == "search_rules":  # 모델이 바꿔 쓴 검색어에 원래 질문을 붙여, 바꿔 쓰기가 빗나가도 찾게 한다
+            if call["name"] in ("search_rules", "search_records"):  # 모델이 바꿔 쓴 검색어에 원래 질문을 붙여, 바꿔 쓰기가 빗나가도 찾게 한다
                 args["query"] = f"{state['question']} ({args.get('query', '')})"
             try:
                 result = by_name[call["name"]](**args)
@@ -93,6 +93,8 @@ def build(model=None, functions=tools.TOOLS, rules_top: int | None = None):
                 result = {"오류": f"{type(error).__name__}: {error}"}
             if rules_top and "조문" in result:
                 result["조문"] = result["조문"][:rules_top]
+            if rules_top and "기록" in result:
+                result["기록"] = result["기록"][:rules_top]
             results.append(ToolMessage(json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=call["name"]))
         return {"messages": results}
 

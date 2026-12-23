@@ -132,6 +132,34 @@ def test_rumor_tracker_shows_index_and_recent_articles(tmp_path, monkeypatch):
     assert "갑" in tools.rumor_tracker("없는선수")["결과"]
 
 
+def test_press_accuracy_and_vision_scorecard(tmp_path, monkeypatch, processed):
+    monkeypatch.setattr(tools, "DIR", tmp_path)
+    assert "없다" in tools.press_accuracy()["결과"]
+    pd.DataFrame([
+        dict(label="sourced", claims=5, hits=5, hit_rate=1.0, moved_claims=2, moved_hits=2, moved_hit_rate=1.0, sourced_claims=5),
+        dict(label="speculation", claims=12, hits=6, hit_rate=0.5, moved_claims=5, moved_hits=1, moved_hit_rate=0.2, sourced_claims=0),
+    ]).to_csv(tmp_path / "press_grade_report.csv", index=False)
+    pd.DataFrame([
+        dict(press="가나스포츠", articles=10, official=2, sourced=4, speculation=3, mention=1, sourced_share=4 / 7,
+             claims=3, hits=3, hit_rate=1.0, moved_claims=1, moved_hits=1, moved_hit_rate=1.0, sourced_claims=3),
+    ]).to_csv(tmp_path / "press_report.csv", index=False)
+    found = tools.press_accuracy()
+    assert found["신뢰 등급별 계약 전 구단 언급 적중률"][0]["적중률"] == "100%"
+    assert tools.press_accuracy("가나")["언론사별 보도 성향과 적중률"][0]["루머 중 당사자발 비중"] == "57%"
+    assert "없다" in tools.press_accuracy("없는신문")["결과"]
+
+    monkeypatch.setattr(tools, "DIR", processed)
+    tools._cache.clear()
+    vpath = processed / "vision_report.csv"
+    pd.DataFrame([dict(method="resnet18", label="사전학습 CNN(ResNet-18)", samples=1267, parameters=5130,
+                       cv_acc=0.88, cv_f1=0.875, perturbed_acc=0.81, perturbed_f1=0.805, seconds=12.0)]).to_csv(vpath, index=False)
+    try:
+        vis = tools.model_scorecard()["선수·유니폼 시각 인식(10개 구단 5겹 교차 검증)"]
+    finally:
+        vpath.unlink()
+    assert vis["사전학습 CNN(ResNet-18)"]["원본 정확도"] == "88%" and vis["사전학습 CNN(ResNet-18)"]["변형 정확도"] == "81%"
+
+
 def test_missing_table_tells_how_to_make_it(tmp_path, monkeypatch):
     monkeypatch.setattr(tools, "DIR", tmp_path)
     with pytest.raises(FileNotFoundError, match="yaio.pipeline"):

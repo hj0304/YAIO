@@ -128,6 +128,7 @@ _SOURCES = """<section id="sources"><h2>데이터 출처</h2>
 <li>구단 승패: 한국어 위키백과 시즌 문서(CC BY-SA 4.0)</li>
 <li>구단 타격·투구 합계: Kaggle의 mattop KBO 구단 타격·투구 데이터셋(CC0), netsong KBO Player Stats 1982–2026(CC BY-NC-SA 4.0)</li>
 <li>WAR, wOBA, Marcel 공식: FanGraphs, Tom Tango</li>
+<li>규정·기록류 검색과 유니폼 시각 특징 학습: KBO 공식 규정집·가이드북·레코드북·연감 PDF(로컬에서만 읽으며 원문과 사진은 저장소·보고서에 싣지 않음)</li>
 </ul>
 <p class="note">각 출처의 라이선스 조건을 따르며 상업적으로 쓰지 않는다. 코드: <a href="https://github.com/hj0304/YAIO">github.com/hj0304/YAIO</a></p>
 </section>"""
@@ -462,6 +463,24 @@ def _tracker(results: dict[str, pd.DataFrame]) -> str:
             "팀 핏만": _percent(report.fit), "지수": _percent(report[f"index_{PRIOR:g}"]),
             "로그 가능도(팀 핏)": _fixed(report.fit_log, 2), "로그 가능도(지수)": _fixed(report[f"index_{PRIOR:g}_log"], 2),
         }))
+    if "press_grade_report" in results and len(results["press_grade_report"]):
+        grades = results["press_grade_report"]
+        parts.append('<h3>신뢰 등급·언론사별 보도 성향과 계약 전 구단 언급 적중률</h3>'
+                     '<p class="note">계약 발표 전 120일 안에 선수와 구단이 한 제목에 함께 나온 당사자발·기자 관측 기사에서 언급 구단이 실제 계약 구단과 맞았는지 셌다. '
+                     '표본이 작아 개별 언론사의 우열보다는 등급별 적중률 차이를 보는 참고치이며, 기사 제목과 링크 원본은 싣지 않는다.</p>')
+        parts.append(_table({
+            "신뢰 등급": grades.label.map(lambda code: NAMES.get(code, code)),
+            "구단 언급 수": grades.claims, "적중 수": grades.hits, "적중률": _percent(grades.hit_rate),
+            "이적 선수 언급": grades.moved_claims, "이적 적중률": _percent(grades.moved_hit_rate),
+        }))
+    if "press_report" in results and len(results["press_report"]):
+        pr = results["press_report"]
+        parts.append(_table({
+            "언론사": pr["press"], "전체 기사": pr.articles,
+            "공식 발표": pr.official, "당사자발": pr.sourced, "기자 관측": pr.speculation, "단순 언급": pr.mention,
+            "루머 중 당사자발 비중": _percent(pr.sourced_share),
+            "계약 전 구단 언급": _fixed(pr.claims, 0), "언급 적중률": _percent(pr.hit_rate),
+        }))
     parts.append("</section>")
     return "\n".join(parts)
 
@@ -576,6 +595,24 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         parts.append(_table({
             "구분": war.kind, "대상": war["sample"], "시즌": war.seasons, "선수 시즌 수": war.rows, "순위 상관": _fixed(war.spearman, 2),
             "시즌별 순위 상관": _fixed(war.spearman_min, 2) + "~" + _fixed(war.spearman_max, 2), "평균 차이(WAR)": _fixed(war.mean_diff, 2),
+        }))
+    if "records_report" in results:
+        rec = results["records_report"]
+        parts.append(f'<h3>기록류 문서 검색</h3><p class="note">KBO 가이드북·레코드북·연감 3권을 표·쪽 단위로 나눈 뒤 질문 {int(rec.questions.iloc[0])}개에서 정답 조각이 상위 후보에 드는지 비교한 것이다. '
+                     '은어가 많았던 규정집과 달리 선수 이름·연도·배번이 중심인 기록류 문서에서는 형태소 키워드 검색(BM25)과 문장 임베딩의 순위 역수 합(하이브리드)이 상호 보완한다.</p>')
+        parts.append(_table({
+            "검색 방법": rec.method, "1위 적중": _percent(rec.top1), "상위 3개": _percent(rec.top3),
+            "상위 5개": _percent(rec.top5), "상위 10개": _percent(rec.top10), "MRR": _fixed(rec.mrr, 3), "질문당(ms)": _fixed(rec.query_ms, 1),
+        }))
+    if "vision_report" in results and len(results["vision_report"]):
+        vis = results["vision_report"]
+        parts.append(f'<h3>선수·유니폼 시각 인식</h3><p class="note">2026 가이드북의 10개 구단 선수단 상반신 사진 {int(vis.samples.iloc[0]):,d}장으로 '
+                     '구단 유니폼 10분류를 5겹 층화 교차 검증한 성적이다. 변형 평가는 촬영 각도·조명 차이를 흉내 내 무작위 크롭·좌우 반전·밝기 변화를 준 사진에서 잰 값이다. '
+                     '원본 사진은 저장하거나 배포하지 않는다.</p>')
+        parts.append(_table({
+            "방법": vis.label, "학습한 가중치 수": vis.parameters.map("{:,.0f}".format),
+            "원본 정확도": _percent(vis.cv_acc), "원본 macro-F1": _fixed(vis.cv_f1, 3),
+            "변형 정확도": _percent(vis.perturbed_acc), "변형 macro-F1": _fixed(vis.perturbed_f1, 3),
         }))
     parts.append('<h3>성적 예측</h3><p class="note">다음 시즌 WAR의 평균절대오차를 "직전 시즌 그대로" 기준선과 비교한다.</p>')
     parts.append(_table({
