@@ -5,6 +5,8 @@
 .claude
 data
 docs
+blog
+*.md
 tests
 experiments
 **/__pycache__
