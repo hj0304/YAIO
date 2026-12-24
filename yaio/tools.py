@@ -294,7 +294,8 @@ def player_value(player: str) -> dict:
         return {"결과": f"'{player}'의 기록을 찾지 못했다. FA 시장에 나온 적이 있는 선수만 있다."}
     seasons.sort(key=lambda row: row["시즌"])
     names = sorted({_name(pid) for pid in [*batters.player_id, *pitchers.player_id]})
-    return {"출처": "YAIO 선수 가치(WAR 근사)", "선수": ", ".join(names), "시즌별 가치": seasons, "설명": "WAR은 공개 기록으로 직접 계산한 근사치다. 수비와 구장 보정이 없어 다른 사이트의 WAR과 다를 수 있다."}
+    return {"출처": "YAIO 선수 가치(타자 oWAR · 투수 WAR)", "선수": ", ".join(names), "시즌별 가치": seasons,
+            "설명": "타자는 개인 수비 기록을 빼고 포지션 보정(타석 비례·DH 영점 정렬)을 반영한 공격 WAR(oWAR)이고, 투수는 선발(70:30)·구원(80:20) 차등 FIP·실점 혼합과 세이브·홀드 레버리지를 반영한 자체 WAR이다."}
 
 
 def search_rules(query: str) -> dict:

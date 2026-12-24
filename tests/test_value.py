@@ -3,7 +3,7 @@ import pytest
 
 from conftest import TEAM_LINE
 from yaio.league import league_constants
-from yaio.value import batter_values, pitcher_values
+from yaio.value import DH_OFFSET, FULL_PA, POSITION_RUNS, batter_values, pitcher_values
 
 
 @pytest.fixture
@@ -43,12 +43,18 @@ def test_league_average_batter_is_worth_only_replacement_runs(team_seasons, leag
     assert values.war == pytest.approx(570 * league.lg_games[2026] / 2430)
 
 
-def test_position_adjustment_is_prorated_by_games(team_seasons, league):
-    line = league_line(team_seasons)[["pa", "ab", "h", "doubles", "triples", "hr", "sb", "cs", "bb", "ibb", "hbp", "sf"]]
-    batting = pd.DataFrame([dict(season=2026, player_id=pos, pos=pos, g=81, **line) for pos in ["C", "DH"]])
-    values = batter_values(batting, league)
-    assert values.pos_runs.tolist() == pytest.approx([6.25, -8.75])
-    assert values.war[0] - values.war[1] == pytest.approx(15 / league.rpw[2026])
+def test_position_adjustment_is_prorated_by_pa_and_zero_sum_across_nine_positions(team_seasons, league):
+    line = league_line(team_seasons)[["ab", "h", "doubles", "triples", "hr", "sb", "cs", "bb", "ibb", "hbp", "sf"]]
+    half_pa = FULL_PA / 2
+    batting = pd.DataFrame([dict(season=2026, player_id=pos, pos=pos, g=120, pa=half_pa, **line) for pos in POSITION_RUNS])
+    values = batter_values(batting, league).set_index("player_id")
+    # 9개 타순 포지션이 같은 타석을 소화하면 포지션 보정 총합은 정확히 0이다
+    assert values.pos_runs.sum() == pytest.approx(0.0, abs=1e-9)
+    assert values.loc["C", "pos_runs"] - values.loc["DH", "pos_runs"] == pytest.approx(15.0)
+    assert values.loc["C", "war"] - values.loc["DH", "war"] == pytest.approx(15.0 / league.rpw[2026])
+    # 경기 수(120경기)가 많아도 타석(135타석 = 풀타임의 20%)이 적으면 타석 비율만큼만 보정받는다
+    backup = batter_values(pd.DataFrame([dict(season=2026, player_id="백업", pos="C", g=120, pa=135.0, **line)]), league).iloc[0]
+    assert backup.pos_runs == pytest.approx((12.5 + DH_OFFSET) * 0.2)
 
 
 def test_better_hitter_has_more_war(team_seasons, league):
@@ -84,6 +90,21 @@ def test_reliever_has_lower_replacement_level(league):
     pitching = pd.DataFrame([dict(gs=0, **line), dict(gs=60, **line)])
     values = pitcher_values(pitching, league)
     assert values.war[1] - values.war[0] == pytest.approx(0.09 * 60 / 9)
+
+
+def test_pitcher_war_blends_ra9_by_role_and_applies_reliever_leverage(league):
+    # 같은 FIP와 이닝이라도 실점 억제(r)와 마무리 세이브(sv)가 있는 필승조가 추격조보다 WAR이 높다
+    base = dict(season=2026, ip=60.0, hr=4, bb=15, hbp=1, so=70, g=60, gs=0, r=18)
+    pitching = pd.DataFrame([
+        dict(player_id="마무리", sv=35, hld=0, **base),
+        dict(player_id="추격조", sv=0, hld=0, **base),
+    ])
+    values = pitcher_values(pitching, league).set_index("player_id")
+    assert values.loc["마무리", "war"] > values.loc["추격조", "war"]
+    # 선발(gs=g)은 세이브·홀드 유무와 무관하게 레버리지 배수가 1이며 FIP 70% + RA9 30%가 반영된다
+    sp_low_r = pitcher_values(pd.DataFrame([dict(season=2026, g=30, gs=30, ip=180.0, hr=15, bb=45, hbp=4, so=160, r=50, sv=0, hld=0)]), league).iloc[0]
+    sp_high_r = pitcher_values(pd.DataFrame([dict(season=2026, g=30, gs=30, ip=180.0, hr=15, bb=45, hbp=4, so=160, r=90, sv=0, hld=0)]), league).iloc[0]
+    assert sp_low_r.war > sp_high_r.war
 
 
 def test_season_with_a_blank_team_total_has_no_constants(team_seasons):
