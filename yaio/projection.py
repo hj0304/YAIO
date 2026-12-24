@@ -16,7 +16,7 @@ KBO 전체 선수의 2008~2026 기록으로 다시 시험했고, 2012~2019로 �
 import numpy as np
 import pandas as pd
 
-from .value import INPUTS, add_batter_war, add_pitcher_war
+from .value import INPUTS, NEUTRAL_SH_RATE, add_batter_war, add_pitcher_war
 
 BATTER_WEIGHTS = (5, 4, 3, 2)  # 직전 시즌부터
 PITCHER_WEIGHTS = (3, 2, 1)
@@ -137,6 +137,21 @@ def project_pitchers(values: pd.DataFrame, players: pd.DataFrame, league: pd.Dat
     out["fipr9"] = (fip + out.lg_ra9 - out.lg_era) / age_factor(out.age)
     out["g"] = out.ip * s.g / s.ip
     out["gs"] = out.g * start_share
+    # 과거 실점(r)과 세이브·홀드(sv, hld)가 있으면 크게 평균 회귀시켜 예측 WAR 눈금을 과거 WAR과 맞춘다
+    if "r" in df.columns and df["r"].notna().any():
+        sub = df[df["r"].notna()]
+        gap = (sub["r"] * 9.0 / sub.ip) - sub.fipr9
+        reg_gap = ((sub.w * gap).groupby(sub.player_id).sum() / (sub.w.groupby(sub.player_id).sum() + 300.0)).reindex(out.index).fillna(0.0)
+        out["r"] = (out.fipr9 + reg_gap) * out.ip / 9.0
+    if ("sv" in df.columns and df["sv"].notna().any()) or ("hld" in df.columns and df["hld"].notna().any()):
+        sv = df["sv"].fillna(0.0) if "sv" in df.columns else 0.0
+        hld = df["hld"].fillna(0.0) if "hld" in df.columns else 0.0
+        gr = (df.g - df.gs).clip(lower=0.0)
+        num = (df.season_weight * (1.15 * sv + 0.95 * hld)).groupby(df.player_id).sum()
+        den = (df.season_weight * gr).groupby(df.player_id).sum()
+        proj_sh = ((num + 60.0 * NEUTRAL_SH_RATE) / (den + 60.0)).reindex(out.index).fillna(NEUTRAL_SH_RATE)
+        out["sv"] = 0.0
+        out["hld"] = proj_sh * (out.g - out.gs).clip(lower=0.0) / 0.95
     return add_pitcher_war(out)
 
 

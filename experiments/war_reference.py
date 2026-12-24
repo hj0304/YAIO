@@ -27,17 +27,19 @@ from yaio.value import batter_values, pitcher_values
 REGULAR = {"타자": ("pa", 300, "300타석 이상"), "투수": ("ip", 50, "50이닝 이상")}
 
 
-def reference(path) -> pd.Series:
-    """(시즌, 선수)마다 기준 WAR. 한 시즌에 두 구단에서 뛴 선수는 더한다."""
+def reference(path, column: str = "WAR") -> pd.Series:
+    """(시즌, 선수)마다 기준 지표(WAR 또는 oWAR). 한 시즌에 두 구단에서 뛴 선수는 더한다."""
     df = pd.read_csv(path)
+    if column not in df.columns:
+        return pd.Series(dtype=float, name="ref_war")
     date = df.Birthdate.str.extract(r"(\d+)년 (\d+)월 (\d+)일").astype(float)
     player_id = df.Name + "_" + (date[0] * 10000 + date[1] * 100 + date[2]).astype("Int64").astype(str)
-    return df.WAR.groupby([df.Year.rename("season"), player_id.rename("player_id")]).sum().rename("ref_war")
+    return df[column].groupby([df.Year.rename("season"), player_id.rename("player_id")]).sum().rename("ref_war")
 
 
-def compare(kind: str, values: pd.DataFrame, ref: pd.Series) -> list[dict]:
+def compare(kind: str, values: pd.DataFrame, ref: pd.Series, metric_key: str | None = None) -> list[dict]:
     both = values.join(ref, on=["season", "player_id"]).dropna(subset=["war", "ref_war"])
-    size, floor, label = REGULAR[kind]
+    size, floor, label = REGULAR[metric_key or kind]
     rows = []
     for sample, part in (("전체", both), (label, both[both[size] >= floor])):
         diff = part.war - part.ref_war
@@ -52,7 +54,13 @@ def main():
     batting_path, pitching_path = sys.argv[1:3]
     league = league_constants(load("team_seasons"))
     batters, pitchers = batter_values(load("batting_seasons"), league), pitcher_values(load("pitching_seasons"), league)
-    report = pd.DataFrame(compare("타자", batters, reference(batting_path)) + compare("투수", pitchers, reference(pitching_path)))
+    rows = []
+    ref_owar = reference(batting_path, "oWAR")
+    if len(ref_owar):
+        rows += compare("타자(공개 oWAR 비교)", batters, ref_owar, metric_key="타자")
+    rows += compare("타자", batters, reference(batting_path, "WAR"))
+    rows += compare("투수", pitchers, reference(pitching_path, "WAR"))
+    report = pd.DataFrame(rows)
     print(report.round(3).to_string(index=False))
     regular = batters.join(reference(batting_path), on=["season", "player_id"]).dropna(subset=["war", "ref_war"]).query("pa >= 300")
     print("\n타자 포지션별 평균 차이(우리 − 기준, 300타석 이상)")

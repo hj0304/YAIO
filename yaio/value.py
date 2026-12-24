@@ -1,21 +1,21 @@
-"""선수 가치 지표. 기본 기록만으로 구하는 WAR 근사치다.
+"""선수 가치 지표. 공개 기본 기록만으로 구하는 야구 가치(타자 oWAR · 투수 차등 혼합 WAR)다.
 
-FanGraphs의 WAR 계산식을 따르되 가진 기록으로 구할 수 없는 항목은 뺐다.
-- 타자: 수비 득점, 도루 외 주루, 구장 보정이 없다.
-- 투수: FIP 기반이다. 구장 보정, 구원 투수의 레버리지 보정, 리그 합계 보정이 없다.
-
-선수별 통산 기록 표에는 타석과 선발 경기 수가 없는 경우가 많다. 그 칸이 비어 있으면 다른 칸으로 추정한다.
-- 타석: 타수 + 볼넷 + 사구 + 희생번트 + 희생플라이. 희생타까지 비어 있으면 실제보다 2%쯤 적게 나온다.
-- 선발 경기 수: 등판당 이닝으로 선발 비율을 추정한다.
+FanGraphs WAR 계산식을 바탕으로 KBO 데이터에서 검증된 보정만 반영한다.
+- 타자(oWAR, 공격 WAR): 타격(wRAA) + 도루(wSB) + 포지션 보정 + 대체 수준 득점이다. 개인 수비 지표와 구장 보정은 넣지 않고,
+  포지션 보정은 대타·대수비 왜곡을 막기 위해 타석(675타석 = 162경기 풀타임 기준)에 비례시키며 지명타자(DH) 포함 9포지션 평균이 0이 되게 맞춘다.
+- 투수: 이닝 표본 크기에 맞춰 선발은 FIP 70% + 실점(RA9) 30%, 구원은 FIP 80% + 실점(RA9) 20%를 차등 혼합하고(실점이 없으면 FIP만 사용),
+  세이브·홀드가 기록된 구원 등판 비중에는 평균 대비 초과 억제 가치에 세이브·홀드 기반 레버리지 배수((1 + gmLI) / 2)를 곱한다.
 """
 
+import numpy as np
 import pandas as pd
 
 from .league import RUN_SB
 
-# 포지션 보정. 162경기 수비 기준 득점(FanGraphs).
 # 등판당 이닝. 구원 등판과 선발 등판의 평균으로, gs가 빈 줄의 선발 비율을 추정할 때 쓴다
 RELIEF_IP, START_IP = 1.1, 5.5
+# 162경기 풀타임 기준 타석(144경기 600타석일 때 600 / 675 = 144 / 162)
+FULL_PA = 675.0
 
 # 이 칸이 하나라도 비면 그 시즌의 가치를 구하지 못한다
 INPUTS = {
@@ -23,20 +23,25 @@ INPUTS = {
     "pitching_seasons": ["g", "ip", "hr", "bb", "so"],
 }
 
+# 162경기 수비 기준 포지션 보정(FanGraphs). 전 경기 지명타자 리그의 9포지션 평균(-17.5 / 9)을 되돌려 영점을 맞춘다
 POSITION_RUNS = {"C": 12.5, "1B": -12.5, "2B": 2.5, "3B": 2.5, "SS": 7.5, "LF": -7.5, "CF": 2.5, "RF": -7.5, "DH": -17.5}
+DH_OFFSET = -sum(POSITION_RUNS.values()) / len(POSITION_RUNS)
+
+STARTER_FIP_WEIGHT, RELIEVER_FIP_WEIGHT = 0.70, 0.80
+NEUTRAL_SH_RATE = 0.30 / 1.45  # 추정 gmLI(0.70 + 1.45 * rate)가 중립(1.0)이 되는 구원 등판당 세이브·홀드 비율
 
 
 def add_batter_war(df: pd.DataFrame) -> pd.DataFrame:
-    """woba, pa, g, pos, sb_runs와 리그 상수가 있는 표에 WAR과 그 구성 요소를 붙인다."""
+    """woba, pa, g, pos, sb_runs와 리그 상수가 있는 표에 타자 oWAR과 그 구성 요소를 붙인다."""
     df["bat_runs"] = (df.woba - df.lg_woba) / df.woba_scale * df.pa
-    df["pos_runs"] = df.pos.map(POSITION_RUNS).astype(float).fillna(0) * df.g / 162
+    df["pos_runs"] = df.pos.map(POSITION_RUNS).astype(float).add(DH_OFFSET).fillna(0.0) * (df.pa / FULL_PA)
     df["repl_runs"] = 570 * (df.lg_games / 2430) * (df.rpw / df.lg_pa) * df.pa
     df["war"] = (df.bat_runs + df.sb_runs + df.pos_runs + df.repl_runs) / df.rpw
     return df
 
 
 def batter_values(batting: pd.DataFrame, league: pd.DataFrame) -> pd.DataFrame:
-    """batting_seasons 한 줄마다 wOBA와 WAR을 붙인다. 리그 상수가 없는 시즌은 NaN이다."""
+    """batting_seasons 한 줄마다 wOBA와 oWAR을 붙인다. 리그 상수가 없는 시즌은 NaN이다."""
     df = batting.join(league, on="season")
     filled = df.reindex(columns=["ibb", "hbp", "sf", "cs", "sh"]).fillna(0)
     ibb, hbp, sf, cs, sh = (filled[column] for column in filled)
@@ -52,12 +57,32 @@ def batter_values(batting: pd.DataFrame, league: pd.DataFrame) -> pd.DataFrame:
 
 
 def add_pitcher_war(df: pd.DataFrame) -> pd.DataFrame:
-    """fipr9, ip, g, gs와 리그 상수가 있는 표에 WAR을 붙인다."""
+    """fipr9, ip, g, gs(선택: r, sv, hld)와 리그 상수가 있는 표에 투수 WAR을 붙인다."""
     ip_per_game = df.ip / df.g
-    runs_per_win = (((18 - ip_per_game) * df.lg_ra9 + ip_per_game * df.fipr9) / 18 + 2) * 1.5
-    start_share = df.gs / df.g
+    start_share = (df.gs / df.g).clip(0.0, 1.0)
+    fip_weight = RELIEVER_FIP_WEIGHT - (RELIEVER_FIP_WEIGHT - STARTER_FIP_WEIGHT) * start_share
+    if "r" in df.columns:
+        ra9 = df["r"] * 9.0 / df.ip
+        run_rate = pd.Series(np.where(df["r"].notna(), fip_weight * df.fipr9 + (1.0 - fip_weight) * ra9, df.fipr9), index=df.index)
+    else:
+        run_rate = df.fipr9
+
+    runs_per_win = (((18 - ip_per_game) * df.lg_ra9 + ip_per_game * run_rate) / 18 + 2) * 1.5
     replacement = 0.03 * (1 - start_share) + 0.12 * start_share  # 경기당 승, 구원 0.03과 선발 0.12
-    df["war"] = ((df.lg_ra9 - df.fipr9) / runs_per_win + replacement) * df.ip / 9
+    waa_per9 = (df.lg_ra9 - run_rate) / runs_per_win
+
+    if "sv" in df.columns or "hld" in df.columns:
+        sv = df["sv"] if "sv" in df.columns else pd.Series(np.nan, index=df.index)
+        hld = df["hld"] if "hld" in df.columns else pd.Series(np.nan, index=df.index)
+        has_sh = sv.notna() | hld.notna()
+        gr = (df.g - df.gs).clip(lower=1.0)
+        sh_rate = ((1.15 * sv.fillna(0.0) + 0.95 * hld.fillna(0.0)) / gr).clip(0.0, 1.0)
+        rel_mult = (1.0 + 0.70 + 1.45 * sh_rate) / 2.0
+        leverage = np.where(has_sh, start_share + (1.0 - start_share) * rel_mult, 1.0)
+    else:
+        leverage = 1.0
+
+    df["war"] = (waa_per9 * leverage + replacement) * df.ip / 9
     return df
 
 
