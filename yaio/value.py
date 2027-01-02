@@ -49,7 +49,8 @@ def batter_values(batting: pd.DataFrame, league: pd.DataFrame) -> pd.DataFrame:
     df = batting.join(league, on="season")
     filled = df.reindex(columns=["ibb", "hbp", "sf", "cs", "sh"]).fillna(0)
     ibb, hbp, sf, cs, sh = (filled[column] for column in filled)
-    df["pa"] = df.pa.fillna(df.ab + df.bb + hbp + sh + sf)
+    reconstructed = df.ab + df.bb + hbp + sh + sf + df.get("interference", 0)
+    df["pa"] = df.pa.fillna(reconstructed)
     singles = df.h - df.doubles - df.triples - df.hr
     walks = df.bb - ibb
     df["woba"] = (

@@ -101,7 +101,7 @@ def test_batting_and_pitching_arithmetic(tmp_path):
     assert "h가 ab보다 크다" in errors
     assert "er이 r보다 크다" in errors
     assert any(message.startswith("ip: 이닝 표기가 아니다") for message in errors)
-    assert "pa가 ab + bb + hbp + sh + sf보다 3 이상 크다" in checks
+    assert "타석 차이 확인 필요 (방해 출루 대조표 없음)" in checks
 
 
 def test_team_totals(tmp_path):
@@ -157,3 +157,37 @@ def test_outcome_evidence_and_contract_limits(tmp_path):
     assert any("사후평가 대상" in m for m in errors)
     assert any("계약 범위" in m for m in errors)
     assert any("무출전 확인" in m for m in errors)
+
+def _interference(folder, count="1"):
+    rows = ["table,season,id,interference", f"batting_seasons,2026,{PLAYER['player_id']},{count}"]
+    rows.extend(f"team_seasons,2026,{t['team']},0" for t in TEAMS)
+    (folder / "pa_interference.csv").write_text("\n".join(rows) + "\n", encoding="utf8")
+
+
+def test_pa_interference_is_independent_and_bb_includes_ibb(tmp_path):
+    from yaio.data import load
+
+    write_all(tmp_path, batting_seasons=[BATTING | {"pa": 601}])
+    assert any("타석 차이" in m for m in messages(tmp_path, CHECK))
+    _interference(tmp_path)
+    assert not validate(tmp_path)
+    assert load("batting_seasons", tmp_path).interference.tolist() == [1]
+    _interference(tmp_path, "0")
+    assert any("interference" in m for m in messages(tmp_path))
+
+
+def test_team_pa_gap_and_missing_or_invalid_reference(tmp_path):
+    teams = [TEAMS[0] | {"pa": TEAMS[0]["pa"] + 1}, *TEAMS[1:]]
+    write_all(tmp_path, team_seasons=teams)
+    _interference(tmp_path, "0")
+    assert any(i.table == "team_seasons" and i.level == ERROR for i in validate(tmp_path))
+    for value in ("-1", "0.5", ""):
+        _interference(tmp_path, value)
+        assert any("정수" in m for m in messages(tmp_path))
+    _interference(tmp_path)
+    path = tmp_path / "pa_interference.csv"
+    lines = path.read_text(encoding="utf8").splitlines()
+    path.write_text("\n".join(lines[:-1]), encoding="utf8")
+    assert any("누락" in m for m in messages(tmp_path))
+    path.write_text("\n".join(lines + [lines[1]]), encoding="utf8")
+    assert any("중복" in m for m in messages(tmp_path))

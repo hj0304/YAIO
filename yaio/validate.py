@@ -142,12 +142,23 @@ def _check_fa_contracts(check: _Checker):
     check.flag(moved, CHECK, "잔류인데 구단이 다르다. 구단 이름이 바뀐 해가 아니면 고친다")
 
 
+def _check_pa(check: _Checker):
+    from .plate import plate_totals
+
+    n = _numbers(check.df)
+    gap = n.pa - plate_totals(n)
+    if "interference" in n:
+        check.flag(gap.notna() & gap.ne(0), ERROR, "pa가 ab + bb + hbp + sh + sf + interference와 다르다")
+        check.flag(n.pa.notna() & gap.isna(), CHECK, "타석 검산에 필요한 기록이 비어 있다")
+    else:
+        check.flag(gap < 0, ERROR, "pa가 ab + bb + hbp + sh + sf보다 작다")
+        check.flag(gap > 0, CHECK, "타석 차이 확인 필요 (방해 출루 대조표 없음)")
+
+
 def _check_batting(check: _Checker):
+    _check_pa(check)
     n = _numbers(check.df)
     parts = n[["ab", "bb", "hbp", "sh", "sf"]]
-    gap = (n.pa - parts.sum(axis=1)).where(parts.notna().all(axis=1))
-    check.flag(gap < 0, ERROR, "pa가 ab + bb + hbp + sh + sf보다 작다")
-    check.flag(gap > 2, CHECK, "pa가 ab + bb + hbp + sh + sf보다 3 이상 크다")
     check.flag(n.h < n.doubles + n.triples + n.hr, ERROR, "h가 doubles + triples + hr보다 작다")
     check.flag(n.h > n.ab, ERROR, "h가 ab보다 크다")
     check.flag(n.ibb > n.bb, ERROR, "ibb가 bb보다 크다")
@@ -174,6 +185,7 @@ def _check_pitching(check: _Checker):
 
 
 def _check_teams(check: _Checker):
+    _check_pa(check)
     n = _numbers(check.df)
     gap = n.g - (n.w + n.l + n.d)
     check.flag(gap.notna() & (gap != 0), ERROR, "g가 w + l + d와 다르다")
@@ -254,6 +266,12 @@ def validate(data_dir=RAW_DIR) -> list[Issue]:
     for table, df in tables.items():
         check = _Checker(table, df, seasons)
         check.formats()
+        if table in ("batting_seasons", "team_seasons") and not check.issues:
+            from .plate import attach_interference
+            try:
+                check.df = attach_interference(df.assign(season=df.season.astype(int)), table, data_dir)
+            except (ValueError, KeyError, TypeError) as exc:
+                check.issues.append(Issue("pa_interference", None, ERROR, str(exc)))
         if table in _TABLE_CHECKS:
             _TABLE_CHECKS[table](check)
         else:
