@@ -223,7 +223,7 @@ def _market(year: int, features: pd.DataFrame, verdicts: pd.DataFrame, unsigned:
     scored = fa[fa.fa_year == year]
     if len(scored) and not scored.band_calibrated.iloc[0]:
         html += ('<p class="note">이 시장은 앞서 예측해 본 시장이 적어, 적정 구간을 학습 계약의 잔차로 잡았다. '
-                 '이렇게 잡은 구간은 실제 오차보다 좁아서(2015~2017 시장에서 80% 구간이 70%만 덮었다) 오버페이·염가가 실제보다 많이 나온다.</p>')
+                 '이렇게 잡은 구간은 실제 오차보다 좁아 오버페이·염가 판정이 많아질 수 있다.</p>')
     html += _table(columns, raw="적정가 대비 실제")
     if len(waiting):
         priced = unsigned[unsigned.fa_year == year].set_index("player_id")
@@ -575,11 +575,20 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         "예상 연수 적중률": _percent(fa.hit_term), "계약 전 예상 총액 MAPE": _percent(fa.mape_presign),
         "계약 전 범위 적중률": _percent(fa.in_presign_band),
     }))
+    if "role_runs" in results.get("batter_values", {}):
+        parts.append('<h3>타자 포지션 보정</h3><p class="note">수비 위치별 실제 이닝과 지명타자 선발을 각각 1,458이닝과 162경기 기준으로 환산한다. '
+                     '리그 전체의 시즌별 출장량 가중평균을 빼고 선수별로 합산한다. 경기 중 지명타자 교체 시점은 반영하지 않는다. '
+                     '미래 시즌은 직전 최대 4년의 역할 구성과 예측 타석으로 추정한다.</p>')
     realized = results["fa_realized"]
-    parts.append('<h3>판정 사후 검증</h3><p class="note">판정을 받은 계약이 계약 기간에 실제로 낸 성적이다. 끝나지 않은 계약은 지나간 시즌과 그만큼의 금액만 센다. 판정이 맞다면 오버페이 계약의 WAR 1당 금액이 가장 크다.</p>')
+    parts.append('<h3>판정 사후 검증</h3><p class="note">평가에 포함된 계약과 선수·시즌을 센다. '
+                 '확인된 무출전은 WAR 0으로 포함하고, 미수집·계산 불가 시즌은 비용과 WAR 모두 보류한다. '
+                 '다음 FA 계약이 시작되면 이전 계약 집계를 종료한다. 비용은 확인된 기간과 금액을 균등 배분하고, '
+                 '별도 확인이 없으면 옵션 포함 발표 총액을 발표 연수로 나눈 추정치다. 실제 지급액은 확인되지 않았다. '
+                 '합산 WAR이 0 이하면 단가를 표시하지 않는다.</p>')
     parts.append(_table({
-        "판정": realized.verdict, "계약 수": realized.contracts, "치른 시즌": _fixed(realized.seasons, 0), "치른 금액(억)": _fixed(realized.cost, 0),
-        "실제 WAR": _fixed(realized.war, 1), "WAR 1당 금액(억)": _fixed(realized.cost_per_war, 1), "시즌당 WAR": _fixed(realized.war_per_season, 2),
+        "판정": realized.verdict, "계약 수": realized.contracts, "평가 시즌": realized.seasons,
+        "그중 무출전": realized.absent, "보류 시즌": realized.pending, "비용 추정(억)": _fixed(realized.cost, 1),
+        "합산 WAR": _fixed(realized.war, 1), "WAR 1당 추정액(억)": _fixed(realized.cost_per_war, 2), "시즌당 WAR": _fixed(realized.war_per_season, 2),
     }))
     crowd = results["crowd_report"]
     parts.append(f'<h3>팬 예측과 모델</h3><p class="note">팬 {MIN_VOTES}명 이상이 계약 전에 예측한 계약만 센다. 팬 예상은 예측의 중앙값이고, 모델 값은 연수까지 예측한 계약 전 예상 총액이다. 팬은 경쟁 구단이나 구단 사정 같은 기록 밖의 소식을 보고 예측한다.</p>')
@@ -589,7 +598,7 @@ def render(results: dict[str, pd.DataFrame]) -> str:
     }))
     if "war_reference_report" in results:
         war = results["war_reference_report"]
-        parts.append('<h3>가치 지표</h3><p class="note">타자는 포지션 보정(타석 비례·지명타자 영점 정렬)을 포함한 공격 WAR(oWAR), '
+        parts.append('<h3>가치 지표</h3><p class="note">별도로 저장한 실험 결과다. 이 표를 현재 포지션 보정의 검증 결과로 해석할 때는 실행 시점을 확인해야 한다. 타자는 포지션 보정을 포함한 공격 WAR(oWAR), '
                      '투수는 선발(70:30)·구원(80:20) 차등 FIP·실점 혼합과 세이브·홀드 레버리지를 반영한 자체 WAR을 공개된 WAR(선수별 시즌 기록 파일)과 견준 것이다. '
                      '순위 상관(스피어먼)이 1에 가까울수록 선수를 같은 순서로 세운다. 공개 WAR은 모델에 쓰지 않는다.</p>')
         parts.append(_table({

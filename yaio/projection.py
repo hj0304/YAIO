@@ -16,7 +16,7 @@ KBO 전체 선수의 2008~2026 기록으로 다시 시험했고, 2012~2019로 �
 import numpy as np
 import pandas as pd
 
-from .value import INPUTS, NEUTRAL_SH_RATE, add_batter_war, add_pitcher_war
+from .value import FULL_PA, INPUTS, NEUTRAL_SH_RATE, add_batter_war, add_pitcher_war
 
 BATTER_WEIGHTS = (5, 4, 3, 2)  # 직전 시즌부터
 PITCHER_WEIGHTS = (3, 2, 1)
@@ -111,6 +111,13 @@ def project_batters(values: pd.DataFrame, players: pd.DataFrame, league: pd.Data
     out["sb_runs"] = s.sb / (s.w + REGRESSION_PA) * out.pa
     out["g"] = out.pa * s.g / s.pa
     out["pos"] = s.pos
+    if "role_runs" in df:
+        # 미래 시즌 출장 구성은 과거 수비 이닝·DH 선발에 기존 시즌 가중치를 적용한다.
+        # 실제 미래 수비 표나 미래 리그 평균은 사용하지 않는다.
+        past = df[df.role_runs.notna()]
+        totals = past[["role_runs", "pos_weight"]].mul(past.season_weight, axis=0).groupby(past.player_id).sum()
+        rate = totals.role_runs.div(totals.pos_weight.where(totals.pos_weight > 0)).fillna(0.0)
+        out["role_runs"] = rate.reindex(out.index) * out.pa / FULL_PA
     return add_batter_war(out)
 
 

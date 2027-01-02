@@ -5,7 +5,7 @@ import pytest
 from conftest import batter_rows, pitcher_rows
 from yaio.fa_price import (
     backtest, build_features, calibrated_band, comparables, fit_band, fit_widen, market_levels, presign_band, fit_baseline, fit_linear, fit_term, predict_baseline, predict_linear, predict_term,
-    price_unsigned, realized_value,
+    price_unsigned, realized_seasons, realized_value, summarize_realized,
 )
 from yaio.league import league_constants
 
@@ -266,3 +266,56 @@ def test_realized_value_counts_only_the_seasons_already_played():
     assert table.index.tolist() == ["염가", "오버페이"]  # 2027 계약은 아직 치른 시즌이 없다
     assert table.loc["염가", ["contracts", "seasons", "cost", "war", "cost_per_war"]].tolist() == [1, 2, 20, 4, 5]
     assert table.loc["오버페이", ["contracts", "seasons", "cost", "war", "cost_per_war"]].tolist() == [1, 1, 20, 0.5, 40]
+
+
+def test_missing_and_unusable_seasons_do_not_charge_cost():
+    deals = pd.DataFrame([dict(player_id="가", fa_year=2023, verdict="적정", term=4, total=40)])
+    bat = pd.DataFrame(dict(player_id=["가", "가"], season=[2023, 2024], war=[2.0, np.nan]))
+    absent = pd.DataFrame([dict(player_id="가", season=2025, evidence="전체 명단 확인")])
+    detail = realized_seasons(deals, bat, bat.iloc[:0], absences=absent, last_season=2026)
+    assert detail.status.tolist() == ["기록 있음", "계산 불가", "무출전 확인", "미수집"]
+    assert detail.loc[[1, 3], ["war", "cost"]].isna().all(axis=None)
+    assert detail.loc[2, "war"] == 0
+    row = summarize_realized(detail).iloc[0]
+    assert (row.seasons, row.absent, row.pending, row.war, row.cost, row.cost_per_war) == (2, 1, 2, 2, 20, 10)
+    with pytest.raises(ValueError, match="충돌"):
+        realized_seasons(deals, bat, bat.iloc[:0], absences=absent.assign(season=2024))
+
+
+def test_replacement_deal_ends_old_term_even_if_new_deal_has_no_verdict():
+    deals = pd.DataFrame([dict(player_id="가", fa_year=2025, verdict="적정", term=2, total=20),
+                          dict(player_id="가", fa_year=2023, verdict="염가", term=4, total=32)])
+    bat = pd.DataFrame(dict(player_id=["가"] * 4, season=[2023, 2024, 2025, 2026], war=[1, 1, 2, 2]))
+    detail = realized_seasons(deals, bat, bat.iloc[:0])
+    assert not detail.duplicated(["player_id", "season"]).any()
+    assert detail.cost.sum() == 36 and detail.war.sum() == 6
+    terms = pd.DataFrame([dict(player_id="가", fa_year=2023, effective_years=2, effective_total=18, evidence="계약서")])
+    contracts = deals.assign(result="잔류")
+    rows = realized_seasons(deals.tail(1), bat, bat.iloc[:0], contracts=contracts)
+    assert rows.season.tolist() == [2023, 2024] and rows.cost.sum() == 16
+    rows = realized_seasons(deals, bat, bat.iloc[:0], terms=terms)
+    assert rows.cost.sum() == 38 and rows.war.sum() == 6
+    assert deals.total.sum() == 52
+    with pytest.raises(ValueError, match="기간"):
+        realized_seasons(deals, bat, bat.iloc[:0], terms=terms.assign(effective_years=5))
+
+
+@pytest.mark.parametrize("war", [0, -1, np.nan, np.inf])
+def test_no_price_per_war_without_positive_war(war):
+    deals = pd.DataFrame([dict(player_id="가", fa_year=2026, verdict="적정", term=1, total=10)])
+    bat = pd.DataFrame(dict(player_id=["가"], season=[2026], war=[war]))
+    row = realized_value(deals, bat, bat.iloc[:0]).iloc[0]
+    assert pd.isna(row.cost_per_war)
+    assert row.pending == int(not np.isfinite(war))
+    if row.pending:
+        assert row.contracts == row.seasons == 0 and pd.isna(row.cost)
+
+
+def test_duplicate_season_rejected_but_two_way_player_has_one_cost():
+    deals = pd.DataFrame([dict(player_id="가", fa_year=2026, verdict="적정", term=1, total=10)])
+    bat = pd.DataFrame(dict(player_id=["가"], season=[2026], war=[1.0]))
+    with pytest.raises(ValueError, match="중복"):
+        realized_seasons(deals, pd.concat([bat, bat]), bat.iloc[:0])
+    row = realized_value(deals, bat, bat.assign(war=1.5)).iloc[0]
+    assert row.war == 2.5 and row.cost == 10 and row.seasons == 1
+    assert realized_value(deals, bat, bat.assign(war=np.nan)).iloc[0].pending == 1

@@ -131,3 +131,29 @@ def test_columns_match_templates():
     for name, columns in COLUMNS.items():
         header = (templates / f"{name}.csv").read_text(encoding="utf-8-sig").splitlines()[0]
         assert header.split(",") == columns
+
+
+def test_flag_inconsistent_opportunities_but_allow_short_appearances(tmp_path):
+    short = dict(PITCHING, ip="0", g=1, gs=0, h=1, bb=1, hbp=0, ibb=0, so=0, hr=0, tbf=2, r=0, er=0)
+    write_all(tmp_path, pitching_seasons=[short])
+    assert validate(tmp_path) == []
+    write_all(tmp_path, pitching_seasons=[dict(short, tbf=262), dict(short, season=2025, ip="1", tbf=284),
+                                         dict(short, season=2024, h=1220, tbf=41)],
+              batting_seasons=[dict(BATTING, ab=100, so=1, h=100, hr=None)])
+    assert sum("아웃·피안타" in m for m in messages(tmp_path, CHECK)) == 3
+    assert any("삼진과 안타" in m for m in messages(tmp_path))
+    assert any("상대 타자보다" in m for m in messages(tmp_path))
+    assert any("필수 기록" in m for m in messages(tmp_path, CHECK))
+
+
+def test_outcome_evidence_and_contract_limits(tmp_path):
+    terms = dict(fa_year=2027, player_id=PLAYER["player_id"], effective_years=4, effective_total=50, evidence="발표")
+    write_all(tmp_path, fa_terms=[terms])
+    assert validate(tmp_path) == []
+    write_all(tmp_path, fa_terms=[dict(terms, effective_years=5, evidence=""), dict(terms, fa_year=2028)],
+              fa_absences=[dict(season=2026, player_id=PLAYER["player_id"], evidence="대조")])
+    errors = messages(tmp_path)
+    assert any("evidence" in m for m in errors)
+    assert any("사후평가 대상" in m for m in errors)
+    assert any("계약 범위" in m for m in errors)
+    assert any("무출전 확인" in m for m in errors)

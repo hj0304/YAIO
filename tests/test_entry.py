@@ -38,12 +38,14 @@ def test_todo_lists_missing_tables_from_the_latest_market(tmp_path):
     assert [task[:3] for task in tasks] == [
         ("team-batting", "2025", ""), ("team-pitching", "2025", ""),
         ("team-batting", "2024", ""), ("team-pitching", "2024", ""), ("team-record", "2024", ""),
-        ("batting", "포수_19900101", "C"), ("pitching", "빈칸투수_19900101", ""),
         ("team-batting", "2023", ""), ("team-pitching", "2023", ""), ("team-record", "2023", ""),
+        ("team-batting", "2022", ""), ("team-pitching", "2022", ""), ("team-record", "2022", ""),
+        ("batting", "포수_19900101", "C"), ("pitching", "빈칸투수_19900101", ""),
+        ("team-batting", "2021", ""), ("team-pitching", "2021", ""), ("team-record", "2021", ""),
         ("batting", "빈칸타자_19900101", ""),  # 포수는 2027 시장에서 이미 물었다
     ]
     assert tasks[0][3] == "2025 시즌 구단별 타격 합계"
-    assert tasks[6][3] == "빈칸투수 (2027 시장, 투수) 시즌별 기록"
+    assert tasks[12][3] == "빈칸투수 (2027 시장, 투수) 시즌별 기록"
 
 
 def test_todo_asks_for_a_player_whose_last_season_is_missing(tmp_path):
@@ -71,7 +73,7 @@ def session(tmp_path, monkeypatch):
     """구단 합계는 다 있고 선수 기록만 없는 data/raw에서 도우미를 돌린다. 돌려주는 함수에 입력과 클립보드 내용을 차례로 준다."""
     raw = tmp_path / "data" / "raw"
     raw.mkdir(parents=True)
-    write_raw(raw, [dict(season=season, team="가", **TEAM_LINE) for season in range(2023, 2027)])
+    write_raw(raw, [dict(season=season, team="가", **TEAM_LINE) for season in range(2021, 2027)])
     monkeypatch.chdir(tmp_path)
 
     def run(answers, clips=()):
@@ -109,7 +111,7 @@ def test_main_skips_and_quits_without_reading_the_clipboard(session):
 
 def test_main_keeps_asking_for_a_team_table_until_its_columns_are_filled(session, capsys):
     raw, run = session
-    teams = [dict(season=season, team="가", **TEAM_LINE) for season in range(2023, 2026)]
+    teams = [dict(season=season, team="가", **TEAM_LINE) for season in range(2021, 2026)]
     pitching_only = {name: TEAM_LINE[name] for name in ["g", "w", "l", "d", "ra", "ip", "p_h", "p_hr", "p_bb", "p_hbp", "p_so", "er"]}
     write_csv(raw, "team_seasons", teams + [dict(season=2026, team="가", **pitching_only)])
     first = "팀명\tG\tPA\tAB\tR\tH\t2B\t3B\tHR\tSAC\tSF\n가\t144\t5585\t4900\t720\t1330\t240\t20\t140\t50\t45\n"

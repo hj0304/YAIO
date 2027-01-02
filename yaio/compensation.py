@@ -24,6 +24,7 @@ import pandas as pd
 
 from .data import RAW_DIR, load, parse_ip
 from .league import league_constants
+from .positions import attach_positions
 from .projection import project_batters, project_pitchers
 from .value import batter_values, pitcher_values
 
@@ -107,8 +108,10 @@ def read_rosters(data_dir=RAW_DIR) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataF
         "foreign": draft.str.contains(_FOREIGN_DRAFT) | ~people.Career.fillna("").str.split("-").str[0].str.contains(_SCHOOL),
         "top_pick": draft.str.contains(r"1차|(?<!\d)1라운드"),
     }).rename_axis("player_id").reset_index()
+    batting = attach_positions(batting, data_dir, roster=True)
+    roles = [c for c in ("role_runs", "pos_weight") if c in batting]
     keep = ["season", "player_id", "team", "g"]
-    batting = batting[keep + ["pos", "pa", "ab", "r", "h", "doubles", "triples", "hr", "rbi", "sb", "cs", "bb", "ibb",
+    batting = batting[keep + roles + ["pos", "pa", "ab", "r", "h", "doubles", "triples", "hr", "rbi", "sb", "cs", "bb", "ibb",
                               "hbp", "so", "gdp", "sh", "sf"]]
     pitching = pitching[keep + ["gs", "w", "l", "sv", "hld", "ip", "tbf", "h", "hr", "bb", "ibb", "hbp", "so", "r", "er"]]
     return batting, pitching, players

@@ -11,17 +11,21 @@ import pandas as pd
 from . import compensation, destination, press, tracker
 from .crowd import consensus, scorecard
 from .data import RAW_DIR, load
-from .fa_price import backtest, build_features, price_unsigned, realized_value
+from .fa_price import backtest, build_features, price_unsigned, realized_seasons, summarize_realized
 from .league import league_constants
 from .projection import backtest_projections
 from .report import render
 from .standings import apply_fa_moves, backtest_baseline, baseline_win_pct, simulate_season
+from .validate import ERROR, validate
 from .value import batter_values, pitcher_values
 
 OUTPUT_DIR = Path("data/processed")
 
 
 def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
+    errors = [str(issue) for issue in validate(data_dir) if issue.level == ERROR]
+    if errors:
+        raise ValueError("입력 검산 실패\n" + "\n".join(errors))
     teams = load("team_seasons", data_dir)
     players = load("players", data_dir)
     league = league_constants(teams)
@@ -29,6 +33,8 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
     pitchers = pitcher_values(load("pitching_seasons", data_dir), league)
     features = build_features(load("fa_contracts", data_dir), players, batters, pitchers, league)
     verdicts, report = backtest(features)
+    seasons = realized_seasons(verdicts, batters, pitchers, contracts=features, last_season=teams.season.max(),
+                               absences=load("fa_absences", data_dir), terms=load("fa_terms", data_dir))
     crowd = consensus(load("crowd_predictions", data_dir))
     results = {
         "league": league.reset_index(),
@@ -37,7 +43,8 @@ def run(data_dir=RAW_DIR) -> dict[str, pd.DataFrame]:
         "fa_features": features,
         "fa_verdicts": verdicts,
         "fa_report": report,
-        "fa_realized": realized_value(verdicts, batters, pitchers),
+        "fa_realized_seasons": seasons,
+        "fa_realized": summarize_realized(seasons),
         "fa_unsigned": price_unsigned(features),
         "fa_crowd": crowd,
         "crowd_report": scorecard(crowd, verdicts),
@@ -89,6 +96,9 @@ def main():
         print(f"{name}: {len(table)}행")
     (OUTPUT_DIR / "report.html").write_text(render({**results, **saved_evaluations()}), encoding="utf-8")
     priced = results["fa_features"].proj_war.notna().sum()
+    detail = results["fa_realized_seasons"]
+    print(f"사후평가 {detail.war.notna().sum()}시즌, 무출전 확인 {detail.status.eq('무출전 확인').sum()}시즌, "
+          f"보류 {detail.war.isna().sum()}시즌 (fa_realized_seasons.csv)")
     print(f"예측 WAR을 구한 FA 계약: {priced}건 / 전체 {len(results['fa_features'])}건")
     if len(results["fa_report"]):
         print(results["fa_report"].round(3).to_string(index=False))

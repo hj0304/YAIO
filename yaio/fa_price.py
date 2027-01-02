@@ -423,23 +423,88 @@ def backtest(features: pd.DataFrame, min_train: int = 30) -> tuple[pd.DataFrame,
     return verdicts, pd.DataFrame(report, columns=columns)
 
 
-def realized_value(verdicts: pd.DataFrame, batters: pd.DataFrame, pitchers: pd.DataFrame) -> pd.DataFrame:
-    """판정이 뒤에 맞았는지 본다. 판정마다 계약 기간에 실제로 쌓은 WAR과 WAR 1당 치른 금액(억 원)을 센다.
+def realized_seasons(verdicts: pd.DataFrame, batters: pd.DataFrame, pitchers: pd.DataFrame, *,
+                     contracts=None, last_season=None, absences=None, terms=None) -> pd.DataFrame:
+    """사후평가용 선수·시즌 원장. 계약 당시 판정에는 사후 정보가 들어가지 않는다.
 
-    끝나지 않은 계약은 지나간 시즌만 세고 총액도 그 비율만큼만 센다. 1군 기록이 없는 시즌은 WAR 0이다.
-    아직 한 시즌도 치르지 않은 계약은 빠진다.
+    다음 체결 계약이 시작되면 기존 계약은 끝난다. 확인된 기간·총액이 있으면
+    그 기간에 균등 배분하고, 없으면 발표 총액을 원래 발표 연수로 나눈다.
+    미수집과 계산 불가는 비용과 WAR을 모두 보류한다.
     """
-    war = pd.concat([batters[["season", "player_id", "war"]], pitchers[["season", "player_id", "war"]]]).dropna()
-    last = war.season.max()
-    war = war.groupby(["player_id", "season"]).war.sum()
+    key = ["player_id", "season"]
+    columns = ["fa_year", *key, "verdict", "status", "cost_basis", "cost", "war"]
+    for frame in (batters, pitchers):
+        if frame.duplicated(key).any():
+            raise ValueError("선수·시즌 기록이 같은 표에서 중복됐다")
+    values = pd.concat([frame[key + ["war"]] for frame in (batters, pitchers)], ignore_index=True)
+    last = values.season.max() if last_season is None else last_season
+    if pd.isna(last) or verdicts.empty:
+        return pd.DataFrame(columns=columns)
+    # 투타 겸업 시 한쪽 WAR이 빠져도 합계가 완전해 보이지 않도록 한다.
+    grouped = values.groupby(key).war
+    war = grouped.sum().where(grouped.count() == grouped.size()).to_dict()
+    absent = set()
+    overrides = {}
+    for frame in (absences, terms):
+        if frame is not None and frame.evidence.astype("string").fillna("").str.strip().eq("").any():
+            raise ValueError("사후평가 보완 자료에 확인 근거가 없다")
+    if absences is not None:
+        absent = set(zip(absences.player_id, absences.season))
+        if len(absent) != len(absences) or absent.intersection(war):
+            raise ValueError("무출전 확인이 중복되거나 시즌 기록과 충돌한다")
+    if terms is not None:
+        overrides = {(r.player_id, r.fa_year): (r.effective_years, r.effective_total) for r in terms.itertuples()}
+        if len(overrides) != len(terms):
+            raise ValueError("사후평가 계약 조건이 중복됐다")
+
+    signed = verdicts if contracts is None else contracts[contracts.result.isin(["잔류", "이적", "사인앤트레이드"])]
+    keys = ["player_id", "fa_year"]
+    if signed.duplicated(keys).any() or verdicts.duplicated(keys).any():
+        raise ValueError("같은 시장에서 선수의 계약이 중복됐다")
+    markets = pd.concat([signed[keys], verdicts[keys]]).drop_duplicates().sort_values(keys)
+    markets["next_year"] = markets.groupby("player_id").fa_year.shift(-1)
     rows = []
-    for contract in verdicts[verdicts.fa_year <= last].itertuples():
-        seasons = min(contract.term, last - contract.fa_year + 1)
-        earned = sum(war.get((contract.player_id, contract.fa_year + n), 0.0) for n in range(int(seasons)))
-        rows.append({"verdict": contract.verdict, "seasons": seasons, "cost": contract.total * seasons / contract.term, "war": earned})
-    rows = pd.DataFrame(rows, columns=["verdict", "seasons", "cost", "war"])
-    out = rows.groupby("verdict").agg(contracts=("war", "size"), seasons=("seasons", "sum"), cost=("cost", "sum"), war=("war", "sum"))
-    out = out.reindex([verdict for verdict in VERDICTS if verdict in out.index])
-    out["cost_per_war"] = out.cost / out.war
-    out["war_per_season"] = out.war / out.seasons
-    return out.reset_index()
+    for c in verdicts.merge(markets, on=keys, validate="1:1").itertuples():
+        deal = (c.player_id, c.fa_year)
+        years, total = overrides.get(deal, (c.term, c.total))
+        if not (0 < years <= c.term and float(years).is_integer() and 0 < total <= c.total and np.isfinite(total)):
+            raise ValueError(f"{deal} 사후평가 기간 또는 금액이 잘못됐다")
+        stop = min(c.fa_year + int(years), int(last) + 1)
+        if pd.notna(c.next_year):
+            stop = min(stop, int(c.next_year))
+        for season in range(c.fa_year, stop):
+            player_season = (c.player_id, season)
+            earned = war.get(player_season, np.nan)
+            if player_season in absent:
+                status, earned = "무출전 확인", 0.0
+            elif np.isfinite(earned):
+                status = "기록 있음"
+            else:
+                status = "계산 불가" if player_season in war else "미수집"
+                earned = np.nan
+            basis = "확인 기간" if deal in overrides else "발표 기간"
+            if deal not in overrides and season >= c.fa_year + getattr(c, "years", c.term):
+                basis = "옵션 기간 추정"
+            cost = total / years if pd.notna(earned) else np.nan
+            rows.append((c.fa_year, c.player_id, season, c.verdict, status, basis, cost, earned))
+    return pd.DataFrame(rows, columns=columns)
+
+
+def summarize_realized(seasons: pd.DataFrame) -> pd.DataFrame:
+    """비용과 WAR에 같은 시즌만 포함한다. 양의 WAR이 없으면 단가를 표시하지 않는다."""
+    columns = ["verdict", "contracts", "seasons", "cost", "war", "cost_per_war", "war_per_season", "absent", "pending"]
+    if seasons.empty:
+        return pd.DataFrame(columns=columns)
+    included = seasons[seasons.war.notna()]
+    out = seasons.assign(absent=seasons.status.eq("무출전 확인"), pending=seasons.war.isna()).groupby("verdict").agg(
+        seasons=("war", "count"), absent=("absent", "sum"), pending=("pending", "sum"))
+    out["contracts"] = included.drop_duplicates(["player_id", "fa_year"]).groupby("verdict").size().reindex(out.index, fill_value=0)
+    out[["cost", "war"]] = included.groupby("verdict")[["cost", "war"]].sum()
+    out["cost_per_war"] = out.cost / out.war.where(out.war > 0)
+    out["war_per_season"] = out.war / out.seasons.where(out.seasons > 0)
+    return out.reindex([v for v in VERDICTS if v in out.index]).reset_index()[columns]
+
+
+def realized_value(verdicts: pd.DataFrame, batters: pd.DataFrame, pitchers: pd.DataFrame, **kwargs) -> pd.DataFrame:
+    """계약 판정별 사후평가. 선택 인자는 realized_seasons와 같다."""
+    return summarize_realized(realized_seasons(verdicts, batters, pitchers, **kwargs))
