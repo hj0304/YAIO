@@ -354,7 +354,9 @@ FA 기사 제목 하나가 한 줄이다. 루머 신뢰 등급 분류(`yaio/rumo
 
 입력 후 저장소 폴더에서 `python -m yaio.validate`를 실행한다. 형식 오류와 아래 항목을 한 번에 찾아 파일과 줄 번호로 알려 준다. `오류`는 고쳐야 하는 값이고, `확인`은 원본과 대조해 볼 값이다.
 
-- 타자: `pa`는 `ab + bb + hbp + sh + sf`와 같거나 타격방해 횟수만큼만 크다.
+- 타자 및 구단의 `pa`는 `ab + bb + hbp + sh + sf + interference`와 같다. 고의4구는 볼넷에 포함된다. 방해 출루는 타수와 wOBA 분모에 넣지 않는다.
+- `python -m experiments.interference`는 [일자별·경기별 대조](../experiments/record_checks.md)를 거쳐 로컬 `data/raw/pa_interference.csv`를 생성한다. 열은 `table,season,id,interference`다. `batting_seasons`는 선수 ID, `team_seasons`는 구단명이 id이며 방해 출루가 없으면 0을 기록한다. 새 시즌 반영 시 공식 기록 캐시와 이 표를 함께 갱신한다.
+- 대조표가 있으면 분석용 표에 `interference`를 붙인다. 대조표의 중복·누락, 음수·소수, 타석 합계 불일치는 오류다. 원본 타석이 비어 있을 때만 복원에 사용한다. 대조표가 없는 기존 입력은 1타석이라도 양의 차이가 나면 확인 대상으로 남기고 음의 차이는 오류로 처리한다.
 - 타자: `h`는 `doubles + triples + hr`보다 작지 않다.
 - 투수: `er`은 `r`보다 크지 않다.
 - 팀: 한 시즌 전 구단의 `w` 합과 `l` 합이 같고, `rs` 합과 `ra` 합이 같다.

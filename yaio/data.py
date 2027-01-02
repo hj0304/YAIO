@@ -65,6 +65,9 @@ def load(name: str, data_dir=RAW_DIR) -> pd.DataFrame:
             df[column] = df[column].map(parse_ip, na_action="ignore").astype(float)
         elif column not in TEXT_COLUMNS:
             df[column] = pd.to_numeric(df[column])
+    if name in ("batting_seasons", "team_seasons"):
+        from .plate import attach_interference
+        df = attach_interference(df, name, data_dir)
     if name == "batting_seasons":
         from .positions import attach_positions
         return attach_positions(df, data_dir)

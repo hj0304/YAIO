@@ -132,3 +132,11 @@ def test_blank_starts_are_estimated_from_innings_per_game(league):
     values = pitcher_values(pitching, league)
     assert values.gs.tolist() == pytest.approx([30, 0, 20, 20])  # 등판당 6이닝, 1이닝, 3.3이닝, 입력한 값
     assert values.war.notna().all()
+
+def test_missing_pa_counts_interference_once_without_changing_woba(league):
+    row = dict(season=2026, pos="C", ab=10, h=3, doubles=0, triples=0, hr=1, bb=2,
+               ibb=1, hbp=1, sh=1, sf=1, sb=0, cs=0, interference=2)
+    values = batter_values(pd.DataFrame([row, dict(row, pa=17), dict(row, interference=0)]), league)
+    assert values.pa.tolist() == [17, 17, 15]
+    assert values.woba.nunique() == 1
+    assert values.war.iloc[0] == values.war.iloc[1]
