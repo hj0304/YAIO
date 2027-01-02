@@ -575,6 +575,10 @@ def render(results: dict[str, pd.DataFrame]) -> str:
         "예상 연수 적중률": _percent(fa.hit_term), "계약 전 예상 총액 MAPE": _percent(fa.mape_presign),
         "계약 전 범위 적중률": _percent(fa.in_presign_band),
     }))
+    if "bat_adjust_per_pa" in results.get("league", {}):
+        parts.append('<h3>타격 득점의 리그 영점 조정</h3><p class="note">공식 리그 전체 선수의 평균 대비 타격 득점을 더한 뒤, '
+                     '합계가 0이 되도록 선수별 타석 비율에 따라 잔차를 뺀다. wOBA는 그대로 유지한다. '
+                     '예측은 직전 시즌의 타석당 조정값을 사용한다.</p>')
     if "role_runs" in results.get("batter_values", {}):
         parts.append('<h3>타자 포지션 보정</h3><p class="note">수비 위치별 실제 이닝과 지명타자 선발을 각각 1,458이닝과 162경기 기준으로 환산한다. '
                      '리그 전체의 시즌별 출장량 가중평균을 빼고 선수별로 합산한다. 경기 중 지명타자 교체 시점은 반영하지 않는다. '

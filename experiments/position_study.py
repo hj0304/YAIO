@@ -42,7 +42,7 @@ def paired(difference, group):
 
 
 def fa():
-    lg = league_constants(load("team_seasons"))
+    lg = league_constants(load("team_seasons").drop(columns="bat_adjust_per_pa", errors="ignore"))
     orig = load("batting_seasons")
     if orig.loc[orig.season.isin(lg.index), "role_runs"].isna().any():
         raise ValueError("FA 타자 출장량 누락")
@@ -157,7 +157,8 @@ def fa():
 
 def league():
     tm = load("team_seasons")
-    lg = league_constants(tm)
+    # 기준 비교표는 타격 영점 보정 적용 전 결과로 고정한다.
+    lg = league_constants(tm.drop(columns="bat_adjust_per_pa", errors="ignore"))
     u = pd.read_csv(ROOT / "position_usage.csv")
     validate_usage(u, pd.read_csv(ROOT / "team_seasons.csv", dtype=str))
     u = position_values(u)

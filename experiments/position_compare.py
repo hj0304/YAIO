@@ -47,7 +47,7 @@ def compare():
         centered=("role_runs", "sum"),
     )
     save(check.reset_index(), "centering")
-    lg = league_constants(load("team_seasons"))
+    lg = league_constants(load("team_seasons").drop(columns="bat_adjust_per_pa", errors="ignore"))
     bt = load("batting_seasons")
     pit = pitcher_values(load("pitching_seasons"), lg)
     stages = []
