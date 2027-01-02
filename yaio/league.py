@@ -45,6 +45,11 @@ def league_constants(team_seasons: pd.DataFrame) -> pd.DataFrame:
     lg["c_fip"] = lg.lg_era - (13 * t.p_hr + 3 * (t.p_bb + t.p_hbp) - 2 * t.p_so) / t.ip
     lg["rpw"] = 9 * (t.rs / t.ip) * 1.5 + 3  # 1승에 필요한 득점
     lg["lg_pa"] = t.pa
+    if "bat_adjust_per_pa" in team_seasons:
+        offsets = team_seasons.groupby("season").bat_adjust_per_pa
+        if not offsets.nunique(dropna=False).eq(1).all() or offsets.first().isna().any():
+            raise ValueError("시즌별 타격 영점 보정값 불일치")
+        lg["bat_adjust_per_pa"] = offsets.first()
     lg["lg_games"] = t.g / 2
     # 성적 예측이 요소별로 쓰는 리그 평균. 타자는 타석당, 투수는 상대 타자당이다
     hits_in_play = t.h - t.hr

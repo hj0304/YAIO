@@ -288,6 +288,12 @@ def validate(data_dir=RAW_DIR) -> list[Issue]:
             attach_positions(batting.assign(season=batting.season.astype(int), g=batting.g.astype(float)), data_dir)
         except (KeyError, ValueError, TypeError) as exc:
             issues.append(Issue("position_usage", None, ERROR, f"출장량 검증 실패 {exc}"))
+    if "team_seasons" in tables and (Path(data_dir) / "official_review" / "kbo").is_dir() and not any(i.level == ERROR for i in issues):
+        from .data import load
+        try:
+            load("team_seasons", data_dir)
+        except (OSError, KeyError, ValueError, TypeError) as exc:
+            issues.append(Issue("batting_center", None, ERROR, f"타격 영점 검증 실패 {exc}"))
     return issues
 
 

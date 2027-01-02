@@ -34,11 +34,17 @@ NEUTRAL_SH_RATE = 0.30 / 1.45  # 추정 gmLI(0.70 + 1.45 * rate)가 중립(1.0)�
 def add_batter_war(df: pd.DataFrame) -> pd.DataFrame:
     """woba, pa, g, pos, sb_runs와 리그 상수가 있는 표에 타자 oWAR과 그 구성 요소를 붙인다."""
     df["bat_runs"] = (df.woba - df.lg_woba) / df.woba_scale * df.pa
+    if "woba_den" in df:
+        # 희생번트만 있는 경우 등은 wOBA를 정의하지 않고 조정 전 타격 기여만 0으로 둔다.
+        df.loc[df.woba_den.eq(0) & df.lg_woba.notna(), "bat_runs"] = 0.0
     df["pos_runs"] = df.pos.map(POSITION_RUNS).astype(float).add(DH_OFFSET).fillna(0.0) * (df.pa / FULL_PA)
     if "role_runs" in df:
         df["pos_runs"] = df.role_runs.fillna(df.pos_runs)
         # 수비만 소화한 선수는 분모가 없는 wOBA를 만들지 않고 타격 득점만 0으로 둔다.
         df.loc[df.role_runs.notna() & df.pa.eq(0), "bat_runs"] = 0.0
+    df["bat_runs_raw"] = df.bat_runs
+    df["bat_adjust"] = df.get("bat_adjust_per_pa", 0.0) * df.pa
+    df["bat_runs"] = df.bat_runs_raw + df.bat_adjust
     df["repl_runs"] = 570 * (df.lg_games / 2430) * (df.rpw / df.lg_pa) * df.pa
     df["war"] = (df.bat_runs + df.sb_runs + df.pos_runs + df.repl_runs) / df.rpw
     return df
@@ -53,10 +59,11 @@ def batter_values(batting: pd.DataFrame, league: pd.DataFrame) -> pd.DataFrame:
     df["pa"] = df.pa.fillna(reconstructed)
     singles = df.h - df.doubles - df.triples - df.hr
     walks = df.bb - ibb
+    df["woba_den"] = df.ab + walks + sf + hbp
     df["woba"] = (
         df.w_bb * walks + df.w_hbp * hbp + df.w_1b * singles
         + df.w_2b * df.doubles + df.w_3b * df.triples + df.w_hr * df.hr
-    ) / (df.ab + walks + sf + hbp)
+    ) / df.woba_den.where(df.woba_den > 0)
     df["sb_runs"] = df.sb.fillna(0) * RUN_SB + cs * df.run_cs - df.lg_wsb * (singles + walks + hbp)
     return add_batter_war(df)
 
