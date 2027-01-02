@@ -18,16 +18,18 @@ COLUMNS = {
         "team_seasons": "season,team,g,w,l,d,rs,ra,pa,ab,h,doubles,triples,hr,sb,cs,bb,ibb,hbp,so,sh,sf,"
         "ip,p_h,p_hr,p_bb,p_hbp,p_so,er",
         "crowd_predictions": "fa_year,player_id,user,years,total,submitted_at",
+        "fa_absences": "season,player_id,evidence",
+        "fa_terms": "fa_year,player_id,effective_years,effective_total,evidence",
     }.items()
 }
 
 # 없어도 되는 파일. 없으면 빈 표로 읽는다.
-OPTIONAL = {"crowd_predictions"}
+OPTIONAL = {"crowd_predictions", "fa_absences", "fa_terms"}
 
 # 숫자가 아닌 컬럼. ip는 "123 1/3" 같은 표기라서 따로 푼다.
 TEXT_COLUMNS = {
     "player_id", "name", "birth_date", "note", "fa_grade", "fa_type", "position", "prev_team", "new_team",
-    "result", "signed_date", "source_url", "prev_salary_url", "team", "pos", "ip", "user", "submitted_at",
+    "result", "signed_date", "source_url", "prev_salary_url", "team", "pos", "ip", "user", "submitted_at", "evidence",
 }
 
 _IP = re.compile(r"(\d+)(?:\.([012])| ([12])/3)?|([12])/3")
@@ -63,4 +65,7 @@ def load(name: str, data_dir=RAW_DIR) -> pd.DataFrame:
             df[column] = df[column].map(parse_ip, na_action="ignore").astype(float)
         elif column not in TEXT_COLUMNS:
             df[column] = pd.to_numeric(df[column])
+    if name == "batting_seasons":
+        from .positions import attach_positions
+        return attach_positions(df, data_dir)
     return df

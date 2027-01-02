@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from conftest import TEAM_LINE, write_csv
 from yaio import pipeline
@@ -52,6 +53,10 @@ def test_pipeline_runs_from_csv_to_reports(tmp_path, monkeypatch, capsys):
     assert results["fa_report"].fa_year.tolist() == list(range(2022, 2028))
     assert results["fa_report"].mape_linear.lt(0.5).all()
     assert len(results["fa_verdicts"]) == 60
+    seasons = results["fa_realized_seasons"]
+    assert not seasons.duplicated(["player_id", "season"]).any()
+    assert seasons.season.max() == 2026
+    assert results["fa_realized"].seasons.sum() == len(seasons)
     assert len(results["standings_report"]) == len(SEASONS) - 1
     projection = results["projection_report"]
     assert projection.season.tolist() == list(SEASONS)[1:] and projection.role.eq("타자").all()
@@ -86,6 +91,13 @@ def test_pipeline_runs_from_csv_to_reports(tmp_path, monkeypatch, capsys):
     assert page.count("<th>비슷한 과거 계약</th>") == len(MARKETS) + 1 and page.count("<th>팬 예상</th>") == 2
     assert results["crowd_report"].fa_year.tolist() == [2027] and results["crowd_report"].mape_crowd.iloc[0] == 0
     assert "예측 WAR을 구한 FA 계약: 91건 / 전체 91건" in capsys.readouterr().out
+
+
+def test_pipeline_stops_on_invalid_inputs(tmp_path):
+    write_league(tmp_path)
+    write_csv(tmp_path, "fa_absences", [dict(player_id="선수0_19900101", season=2026, evidence="테스트")])
+    with pytest.raises(ValueError, match="무출전 확인"):
+        pipeline.run(tmp_path)
 
 
 def test_pipeline_runs_on_empty_templates(tmp_path):

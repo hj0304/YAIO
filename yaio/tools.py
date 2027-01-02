@@ -169,6 +169,7 @@ def _weighted(table: pd.DataFrame, column: str, weight: str) -> float:
 def model_scorecard() -> dict:
     """모델을 믿어도 되는지 본다. 과거 시즌으로 검증한 오차와 단순 기준선과의 비교(FA 적정가, 가치 지표, 성적 예측, 순위 예측, 보상선수 예측, 행선지 예측, 루머 등급 분류, 루머 트래커 지수, 기록류 문서 검색, 선수·유니폼 시각 인식), 그리고 판정 사후 검증(오버페이·적정·염가 등 판정별 계약 기간에 실제로 WAR 1당 치른 금액)을 물을 때 쓴다."""
     fa, projection, ranks = _table("fa_report"), _table("projection_report"), _table("standings_report")
+    realized = _table("fa_realized")
     span = f"{int(fa.fa_year.min())}~{int(fa.fa_year.max())} 시장 {int(fa.contracts.sum())}건"
     out = {
         "출처": "YAIO 모델 성적표",
@@ -188,8 +189,16 @@ def model_scorecard() -> dict:
             "검증": f"{int(ranks.season.min())}~{int(ranks.season.max())} 시즌",
             "모델": _num(ranks.mae_win_pct.mean(), 3), "기준선(직전 시즌 승률 그대로)": _num(ranks.mae_naive.mean(), 3),
         },
-        "판정 사후 검증(계약 기간에 WAR 1당 치른 금액)": {row.verdict: _won(row.cost_per_war) for row in _table("fa_realized").itertuples()},
+        "판정 사후 검증(계약 기간에 WAR 1당 추정액)": {
+            row.verdict: f"{_num(row.cost_per_war, 2)}억" if pd.notna(row.cost_per_war) else "산출 불가"
+            for row in realized.itertuples()
+        },
+        "사후 검증 기준": "확인한 계약 조건 또는 옵션 포함 발표 총액을 연수에 균등 배분한 추정액이다. "
+                     "확인된 무출전만 WAR 0으로 포함하며 미수집·계산 불가는 비용과 WAR 모두 보류한다.",
     }
+    if "pending" in realized:
+        out["사후 검증 표본"] = {"평가 시즌": int(realized.seasons.sum()), "그중 무출전": int(realized.absent.sum()),
+                            "보류 시즌": int(realized.pending.sum())}
     if (DIR / "war_reference_report.csv").exists():
         out["가치 지표(자체 WAR 근사치와 공개된 WAR의 순위 상관, 1에 가까울수록 같은 순서)"] = {
             row.kind: {"검증": f"{row.seasons} 시즌 {row['sample']} {int(row.rows)}건", "순위 상관": _num(row.spearman, 2), "평균 차이(자체 − 공개)": _num(row.mean_diff, 2)}
@@ -295,7 +304,7 @@ def player_value(player: str) -> dict:
     seasons.sort(key=lambda row: row["시즌"])
     names = sorted({_name(pid) for pid in [*batters.player_id, *pitchers.player_id]})
     return {"출처": "YAIO 선수 가치(타자 oWAR · 투수 WAR)", "선수": ", ".join(names), "시즌별 가치": seasons,
-            "설명": "타자는 개인 수비 기록을 빼고 포지션 보정(타석 비례·DH 영점 정렬)을 반영한 공격 WAR(oWAR)이고, 투수는 선발(70:30)·구원(80:20) 차등 FIP·실점 혼합과 세이브·홀드 레버리지를 반영한 자체 WAR이다."}
+            "설명": "타자는 개인 수비 기록을 빼고 포지션 보정(수비 이닝·DH 선발 기준 리그 영점 조정, 자료가 없으면 주 포지션·타석 비례)을 반영한 공격 WAR(oWAR)이고, 투수는 선발(70:30)·구원(80:20) 차등 FIP·실점 혼합과 세이브·홀드 레버리지를 반영한 자체 WAR이다."}
 
 
 def search_rules(query: str) -> dict:

@@ -30,7 +30,7 @@ standings,SSG는 FA 영입으로 예상 승수가 몇 승에서 몇 승으로 �
 scorecard,너희 FA 적정가 모델은 오차가 얼마나 돼?,@model_scorecard>FA 적정가>총액 오차(MAPE)
 scorecard,적정가 모델이 단순 기준선보다 얼마나 나아? 둘 다 알려줘,@model_scorecard>FA 적정가>총액 오차(MAPE)&@model_scorecard>FA 적정가>기준선(예측 WAR × 고정 단가) 오차
 scorecard,타자 성적 예측의 평균 오차는 얼마야?,@model_scorecard>성적 예측(다음 시즌 WAR 평균절대오차)>타자>모델
-scorecard,오버페이 판정을 받은 계약은 실제로 WAR 1당 얼마를 치렀어?,@model_scorecard>판정 사후 검증(계약 기간에 WAR 1당 치른 금액)>오버페이
+scorecard,오버페이 판정을 받은 계약은 실제로 WAR 1당 얼마를 치렀어?,@model_scorecard>판정 사후 검증(계약 기간에 WAR 1당 추정액)>오버페이
 scorecard,보상선수 예측은 실제 지명 선수를 상위 10명 안에 얼마나 맞혔어?,@model_scorecard>보상선수 예측(실제 지명 선수가 상위 후보에 든 비율)>모델>상위 10명
 compensation,박동원 보상선수로 누가 제일 유력해?,@compensation:박동원>사건>0>후보(확률순)>0>선수
 compensation,박동원 보상선수 1순위 후보가 뽑힐 확률은?,@compensation:박동원>사건>0>후보(확률순)>0>확률

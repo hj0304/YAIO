@@ -2,7 +2,7 @@
 
 FanGraphs WAR 계산식을 바탕으로 KBO 데이터에서 검증된 보정만 반영한다.
 - 타자(oWAR, 공격 WAR): 타격(wRAA) + 도루(wSB) + 포지션 보정 + 대체 수준 득점이다. 개인 수비 지표와 구장 보정은 넣지 않고,
-  포지션 보정은 대타·대수비 왜곡을 막기 위해 타석(675타석 = 162경기 풀타임 기준)에 비례시키며 지명타자(DH) 포함 9포지션 평균이 0이 되게 맞춘다.
+  수비 이닝과 DH 선발을 반영하고 시즌별 리그 출장량 가중평균을 뺀다. 출장량 자료가 없는 입력은 기존 타석 비례 방식을 쓴다.
 - 투수: 이닝 표본 크기에 맞춰 선발은 FIP 70% + 실점(RA9) 30%, 구원은 FIP 80% + 실점(RA9) 20%를 차등 혼합하고(실점이 없으면 FIP만 사용),
   세이브·홀드가 기록된 구원 등판 비중에는 평균 대비 초과 억제 가치에 세이브·홀드 기반 레버리지 배수((1 + gmLI) / 2)를 곱한다.
 """
@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .league import RUN_SB
+from .positions import POSITION_RUNS
 
 # 등판당 이닝. 구원 등판과 선발 등판의 평균으로, gs가 빈 줄의 선발 비율을 추정할 때 쓴다
 RELIEF_IP, START_IP = 1.1, 5.5
@@ -24,7 +25,6 @@ INPUTS = {
 }
 
 # 162경기 수비 기준 포지션 보정(FanGraphs). 전 경기 지명타자 리그의 9포지션 평균(-17.5 / 9)을 되돌려 영점을 맞춘다
-POSITION_RUNS = {"C": 12.5, "1B": -12.5, "2B": 2.5, "3B": 2.5, "SS": 7.5, "LF": -7.5, "CF": 2.5, "RF": -7.5, "DH": -17.5}
 DH_OFFSET = -sum(POSITION_RUNS.values()) / len(POSITION_RUNS)
 
 STARTER_FIP_WEIGHT, RELIEVER_FIP_WEIGHT = 0.70, 0.80
@@ -35,6 +35,10 @@ def add_batter_war(df: pd.DataFrame) -> pd.DataFrame:
     """woba, pa, g, pos, sb_runs와 리그 상수가 있는 표에 타자 oWAR과 그 구성 요소를 붙인다."""
     df["bat_runs"] = (df.woba - df.lg_woba) / df.woba_scale * df.pa
     df["pos_runs"] = df.pos.map(POSITION_RUNS).astype(float).add(DH_OFFSET).fillna(0.0) * (df.pa / FULL_PA)
+    if "role_runs" in df:
+        df["pos_runs"] = df.role_runs.fillna(df.pos_runs)
+        # 수비만 소화한 선수는 분모가 없는 wOBA를 만들지 않고 타격 득점만 0으로 둔다.
+        df.loc[df.role_runs.notna() & df.pa.eq(0), "bat_runs"] = 0.0
     df["repl_runs"] = 570 * (df.lg_games / 2430) * (df.rpw / df.lg_pa) * df.pa
     df["war"] = (df.bat_runs + df.sb_runs + df.pos_runs + df.repl_runs) / df.rpw
     return df

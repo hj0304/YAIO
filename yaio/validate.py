@@ -1,5 +1,6 @@
 """data/raw 입력값을 검산한다. 실행: python -m yaio.validate [폴더]"""
 
+import math
 import sys
 from dataclasses import dataclass
 from datetime import date
@@ -28,6 +29,8 @@ REQUIRED = {
     "pitching_seasons": ["season", "player_id", "team"],
     "team_seasons": ["season", "team"],
     "crowd_predictions": ["fa_year", "player_id", "user", "years", "total"],
+    "fa_absences": COLUMNS["fa_absences"],
+    "fa_terms": COLUMNS["fa_terms"],
 }
 KEYS = {
     "players": ["player_id"],
@@ -36,6 +39,8 @@ KEYS = {
     "pitching_seasons": ["season", "player_id"],
     "team_seasons": ["season", "team"],
     "crowd_predictions": [],  # 한 사람이 같은 선수를 다시 예측할 수 있다
+    "fa_absences": ["season", "player_id"],
+    "fa_terms": ["fa_year", "player_id"],
 }
 DATE_COLUMNS = {"birth_date", "signed_date", "submitted_at"}
 
@@ -75,9 +80,10 @@ def _numbers(df: pd.DataFrame) -> pd.DataFrame:
 
 
 class _Checker:
-    def __init__(self, table: str, df: pd.DataFrame):
+    def __init__(self, table: str, df: pd.DataFrame, league_seasons: set):
         self.table = table
         self.df = df
+        self.league_seasons = league_seasons
         self.issues: list[Issue] = []
 
     def flag(self, mask, level: str, message: str, column: str | None = None):
@@ -103,7 +109,9 @@ class _Checker:
                 self.flag(filled & ~valid, ERROR, "ip: 이닝 표기가 아니다", column)
             elif column not in TEXT_COLUMNS:
                 number = pd.to_numeric(text.where(filled), errors="coerce")
-                self.flag(filled & (number.isna() | (number < 0)), ERROR, f"{column}: 0 이상의 숫자가 아니다", column)
+                self.flag(filled & (~number.map(math.isfinite) | (number < 0)), ERROR, f"{column}: 0 이상의 숫자가 아니다", column)
+                if column in {"season", "fa_year", "years", "option_years", "effective_years"}:
+                    self.flag(number.notna() & (number % 1 != 0), ERROR, f"{column}: 정수가 아니다", column)
         keys = KEYS[table]
         if keys:
             duplicated = df.duplicated(keys, keep=False) & (df[keys] != "").all(axis=1)
@@ -127,6 +135,8 @@ def _check_fa_contracts(check: _Checker):
     check.flag(unsigned & (df.new_team != ""), ERROR, "미계약인데 new_team이 있다")
     check.flag(signed & (df.new_team == ""), ERROR, "계약했는데 new_team이 비어 있다")
     check.flag(signed & (df.total == ""), CHECK, "계약했는데 total이 비어 있다")
+    check.flag(signed & ((n.years <= 0) | (n.total <= 0)), ERROR, "계약 연수와 총액은 양수여야 한다")
+    check.flag(signed & n.years.isna(), CHECK, "계약했는데 years가 비어 있다")
     check.flag((df.result == "이적") & (df.new_team == df.prev_team), ERROR, "이적인데 구단이 같다")
     moved = (df.result == "잔류") & (df.new_team != "") & (df.new_team != df.prev_team)
     check.flag(moved, CHECK, "잔류인데 구단이 다르다. 구단 이름이 바뀐 해가 아니면 고친다")
@@ -141,12 +151,26 @@ def _check_batting(check: _Checker):
     check.flag(n.h < n.doubles + n.triples + n.hr, ERROR, "h가 doubles + triples + hr보다 작다")
     check.flag(n.h > n.ab, ERROR, "h가 ab보다 크다")
     check.flag(n.ibb > n.bb, ERROR, "ibb가 bb보다 크다")
+    check.flag(n.so + n.h > n.ab, ERROR, "삼진과 안타 합이 타수보다 크다")
+    check.flag(n.season.isin(check.league_seasons) & n.pa.isna() & parts.isna().any(axis=1) & (n.g > 0),
+               CHECK, "타석을 복원할 수 없다")
+    check.flag((n.pa > 0) & n[["ab", "h", "doubles", "triples", "hr", "bb"]].isna().any(axis=1),
+               CHECK, "타석이 있으나 타자 WAR 필수 기록이 비었다")
 
 
 def _check_pitching(check: _Checker):
     n = _numbers(check.df)
     check.flag(n.er > n.r, ERROR, "er이 r보다 크다")
     check.flag(n.gs > n.g, ERROR, "gs가 g보다 크다")
+    check.flag(n.hr > n.h, ERROR, "피홈런이 피안타보다 많다")
+    check.flag(n.ibb > n.bb, ERROR, "고의4구가 볼넷보다 많다")
+    check.flag(n[["h", "bb", "hbp", "so"]].sum(axis=1) > n.tbf, ERROR, "피안타·볼넷·사구·삼진 합이 상대 타자보다 크다")
+    # 병살, 주루사, 실책 등이 있어 차이 자체는 오류가 아니다. 표기 오류는 formats에서 따로 알린다.
+    outs = check.df.ip.map(lambda s: round(3 * parse_ip(s)) if _is_ip(s) else float("nan"))
+    gap = n.tbf - (outs + n.h + n.bb + n.hbp.fillna(0))
+    # 상대 타자 수의 대략적인 검산용 허용 폭이다. 극소 표본은 10명까지 허용한다.
+    check.flag(gap.abs() > (n.tbf * 0.08).clip(lower=10), CHECK, "상대 타자와 아웃·피안타·볼넷·사구 합의 차이가 크다")
+    check.flag(n.season.isin(check.league_seasons) & (outs > 0) & n.hbp.isna(), CHECK, "투수 사구가 비어 FIP에서 0으로 처리된다")
 
 
 def _check_teams(check: _Checker):
@@ -154,6 +178,8 @@ def _check_teams(check: _Checker):
     gap = n.g - (n.w + n.l + n.d)
     check.flag(gap.notna() & (gap != 0), ERROR, "g가 w + l + d와 다르다")
     for season, group in n.groupby("season"):
+        if not math.isfinite(season):
+            continue
         season = int(season)
         rows = check.df.loc[group.index]
         blank = [column for column in ["g", *BATTING_TOTALS, *PITCHING_TOTALS] if (rows[column] == "").any()]
@@ -165,7 +191,9 @@ def _check_teams(check: _Checker):
             message = f"{season} 시즌: {teams}개 구단 중 {len(group)}개만 입력되어 합계 검산을 건너뛴다"
             check.issues.append(Issue(check.table, None, CHECK, message))
             continue
-        for win, loss, label in [("w", "l", "승과 패"), ("rs", "ra", "득점과 실점")]:
+        pairs = [("w", "l", "승과 패"), ("rs", "ra", "득점과 실점")]
+        pairs.extend((c, "p_" + c, c + " 타격과 투구") for c in ("h", "hr", "bb", "hbp", "so"))
+        for win, loss, label in pairs:
             if group[[win, loss]].notna().all(axis=None) and group[win].sum() != group[loss].sum():
                 message = f"{season} 시즌: 전 구단 {label}의 합이 다르다"
                 check.issues.append(Issue(check.table, None, ERROR, message))
@@ -177,6 +205,24 @@ def _check_crowd(check: _Checker):
     check.flag(n.total <= 0, ERROR, "total이 0 이하다", "total")
     again = df.duplicated(["fa_year", "player_id", "user"], keep=False) & (df.user != "")
     check.flag(again, CHECK, "같은 사람이 같은 선수를 여러 번 예측했다. submitted_at이 가장 늦은 것만 센다")
+
+
+def _check_outcomes(check: _Checker, tables: dict[str, pd.DataFrame]):
+    df = check.df
+    if check.table == "fa_absences":
+        keys = ["player_id", "season"]
+        for name in ("batting_seasons", "pitching_seasons"):
+            if name in tables:
+                played = pd.MultiIndex.from_frame(tables[name][keys])
+                conflict = pd.MultiIndex.from_frame(df[keys]).isin(played)
+                check.flag(pd.Series(conflict, index=df.index), ERROR, f"무출전 확인과 {name} 기록이 겹친다")
+    elif check.table == "fa_terms" and "fa_contracts" in tables:
+        keys = ["player_id", "fa_year"]
+        joined = df.join(tables["fa_contracts"].drop_duplicates(keys).set_index(keys), on=keys)
+        n = _numbers(joined)
+        check.flag(n.years.isna() | n.total.isna() | joined.result.eq("미계약"), ERROR, "사후평가 대상 계약이 없다")
+        check.flag((n.effective_years <= 0) | (n.effective_years > n.years + n.option_years.fillna(0)) |
+                   (n.effective_total <= 0) | (n.effective_total > n.total), ERROR, "사후평가 기간 또는 금액이 계약 범위를 벗어났다")
 
 
 _TABLE_CHECKS = {
@@ -204,15 +250,26 @@ def validate(data_dir=RAW_DIR) -> list[Issue]:
             continue
         tables[table] = df.apply(lambda column: column.str.strip())
 
+    seasons = set(_numbers(tables["team_seasons"]).season) if "team_seasons" in tables else set()
     for table, df in tables.items():
-        check = _Checker(table, df)
+        check = _Checker(table, df, seasons)
         check.formats()
-        _TABLE_CHECKS[table](check)
+        if table in _TABLE_CHECKS:
+            _TABLE_CHECKS[table](check)
+        else:
+            _check_outcomes(check, tables)
         if table != "players" and "player_id" in df.columns and "players" in tables:
             known = set(tables["players"].player_id)
             unknown = (df.player_id != "") & ~df.player_id.isin(known)
             check.flag(unknown, ERROR, "players.csv에 없는 player_id", "player_id")
         issues += check.issues
+    if (Path(data_dir) / "position_usage.csv").is_file() and "batting_seasons" in tables and not any(i.level == ERROR for i in issues):
+        from .positions import attach_positions
+        try:
+            batting = tables["batting_seasons"]
+            attach_positions(batting.assign(season=batting.season.astype(int), g=batting.g.astype(float)), data_dir)
+        except (KeyError, ValueError, TypeError) as exc:
+            issues.append(Issue("position_usage", None, ERROR, f"출장량 검증 실패 {exc}"))
     return issues
 
 

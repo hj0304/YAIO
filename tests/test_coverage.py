@@ -21,6 +21,8 @@ def test_coverage_counts_entered_seasons_in_the_projection_window(tmp_path):
     ])
 
     table = coverage(tmp_path)
-    assert table.player_seasons.tolist() == [2, 1, 0]  # 2022 시즌은 2027 시장의 창(2024~2026) 밖이다
+    assert table.window.tolist() == [4, 3, 4]
+    assert table.player_seasons.tolist() == [2, 1, 0]  # 2022 시즌은 타자 예측에서 빠지고 시장가에는 들어간다
+    assert table.recent_seasons.tolist() == [3, 1, 0]
     assert table.league_seasons.tolist() == [1, 1, 0]
     assert table.last_season.tolist() == [True, False, False]  # 투수의 2026 시즌은 칸이 비었다
